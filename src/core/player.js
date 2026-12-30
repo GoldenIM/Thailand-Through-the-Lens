@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Flight, wrap } from './flight.js';
 
-const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32;
+const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32, JUMP = 4.2, FALL = 13; // a hop of about 0.7 m
 const _t = new THREE.Vector3(), _c = new THREE.Vector3(), _seg = new THREE.Line3(), _box = new THREE.Box3(), _ray = new THREE.Ray(), _m = new THREE.Vector3();
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -17,7 +17,7 @@ export class Player {
     this.pos.set(...b.spawn.pos); this.yaw = b.spawn.yaw; this.pitch = b.spawn.pitch || 0; this.roll = 0; this.vel.set(0, 0, 0); this.vy = 0;
     this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null; this.auto = null; this.settle();
   }
-  settle() { this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
+  settle() { this.hop = this.hopV = 0; this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
   look(dx, dy) {
     if (this.auto && Math.abs(dx) + Math.abs(dy) > 3) this.auto.free = true; // keep gliding, let the player look around
     const k = 0.0021 * Math.min(1, this.fov / 65);
@@ -72,6 +72,8 @@ export class Player {
     const dir = _m.set(s, 0, -f); if (dir.lengthSq() > 1) dir.normalize(); dir.applyAxisAngle(UP, this.mode === 'drone' ? this.sy : this.yaw);
     const wish = dir.clone(), slow = this.raised ? 0.45 : 1;
     this.fov = damp(this.fov, this.fovTarget, 10, dt);
+    const space = K('Space'), jump = space && !this.held; this.held = space; // one hop per key press
+    if (this.mode === 'walk') this.jump(dt, jump);
     if (this.mode === 'walk') this.walk(dt, wish, (fast ? 6.2 : 3) * slow); else {
       const lift = (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0);
       if (this.auto && !this.auto.locked && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
@@ -82,7 +84,7 @@ export class Player {
       return this.droneView(dt, s);
     }
     const cam = this.camera, moving = Math.hypot(this.vel.x, this.vel.z);
-    cam.position.set(this.pos.x, this.mode === 'walk' ? this.eyeY + (this.raised ? 0 : Math.sin(this.bob) * 0.025 * Math.min(1, moving / 3)) : this.pos.y, this.pos.z);
+    cam.position.set(this.pos.x, this.mode === 'walk' ? this.eyeY + this.hop + (this.raised || this.hop ? 0 : Math.sin(this.bob) * 0.025 * Math.min(1, moving / 3)) : this.pos.y, this.pos.z);
     cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ'); cam.fov = this.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   glide(dt) {
@@ -105,6 +107,15 @@ export class Player {
     }
     cam.fov = this.fov + this.kick; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
+  // The hop lifts the view only; feet keep following the ground, so walls, rails and altars stay out of reach.
+  jump(dt, start) {
+    if (start && !this.hop && !this.vy) { this.hopV = JUMP; this.onStep?.(); }
+    if (!this.hop && !this.hopV) return;
+    this.hopV -= FALL * dt; this.hop += this.hopV * dt;
+    _ray.origin.set(this.pos.x, this.eyeY, this.pos.z); _ray.direction.copy(UP); const roof = this.bvh.raycastFirst(_ray, THREE.DoubleSide);
+    if (roof && this.hop > roof.distance - 0.25) { this.hop = Math.max(0, roof.distance - 0.25); this.hopV = Math.min(0, this.hopV); }
+    if (this.hop <= 0 && this.hopV <= 0) { this.hop = this.hopV = 0; this.eyeY -= 0.09; this.stride = 0; this.onStep?.(); } // land with a small knee bend
+  }
   walk(dt, wish, speed) {
     this.vel.x = damp(this.vel.x, wish.x * speed, 11, dt); this.vel.z = damp(this.vel.z, wish.z * speed, 11, dt);
     const steps = Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.12) || 1, h = dt / steps, p = this.pos;
@@ -121,7 +132,7 @@ export class Player {
     }
     this.eyeY = Math.abs(p.y + EYE - this.eyeY) > 2 ? p.y + EYE : damp(this.eyeY, p.y + EYE, 14, dt);
     const v = Math.hypot(this.vel.x, this.vel.z); this.bob += v * dt * 2.6; this.stride += v * dt;
-    if (this.stride > 1.35) { this.stride = 0; this.onStep?.(); }
+    if (this.stride > 1.35 && !this.hop) { this.stride = 0; this.onStep?.(); }
   }
   fly(dt, wish, speed, lift) {
     const g = this.raised ? 3.2 : wish.lengthSq() ? 1.7 : 1.15; // long, soft coast when the stick is released

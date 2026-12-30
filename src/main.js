@@ -220,7 +220,7 @@ function hud() {
   if (!G.loc) return; const s = stats(G.loc), at = player.auto && spots[G.spot]; $('#place').textContent = G.travel ? `บินไป${LOCATIONS[G.travel.loc].short}` : at ? at.th : LOCATIONS[G.loc].short; $('#spots').classList.toggle('hide', player.mode !== 'drone' || G.raised);
   $('#spots').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.i === 'tour' ? G.tour : !!at && +b.dataset.i === G.spot));
   $('#sub').textContent = G.travel ? LOCATIONS[G.travel.loc].en : at ? at.en : `ค้นพบแล้ว ${s.n}/${s.of} · ${player.mode === 'drone' ? 'โดรน' : 'เดินสำรวจ'}`;
-  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Shift', 'เร็ว'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['Q', 'สลับมุมมอง'], ['F', 'ยกกล้อง'], ['T', 'เวลา'], ['N', 'ป้ายชื่อ'], ['U', 'ซ่อนข้อความ'], ['V', 'เรียกกลับ']] : [['WASD', 'เดิน'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
+  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Shift', 'เร็ว'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['Q', 'สลับมุมมอง'], ['F', 'ยกกล้อง'], ['T', 'เวลา'], ['N', 'ป้ายชื่อ'], ['U', 'ซ่อนข้อความ'], ['V', 'เรียกกลับ']] : [['WASD', 'เดิน'], ['Space', 'กระโดด'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
   $('#keys').innerHTML = k.map(([a, d]) => `<span><kbd>${a}</kbd>${d}</span>`).join('');
 }
 const clock = new THREE.Timer(); let T = 0, lodT = 0;
