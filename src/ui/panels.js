@@ -1,4 +1,4 @@
-import { DISCOVERIES, LOCATIONS, TYPES, SOURCES, byId } from '../data/discoveries.js';
+import { DISCOVERIES, BONUS, LOCATIONS, TYPES, SOURCES, byId } from '../data/discoveries.js';
 import { store } from '../core/store.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -73,7 +73,9 @@ export class Panels {
       ${others.length ? `<h3>เปลี่ยนภาพปก</h3><div class="gridc" style="grid-template-columns:repeat(3,1fr);gap:8px">${others.map((p) => `<button class="shot" data-c="${p.id}" aria-label="ใช้ภาพนี้เป็นปก" style="background-image:url(${p.thumb})"></button>`).join('')}</div>` : ''}</div>
       <div><h2>${d.th}</h2><p class="en">${d.en}</p><div class="tags">${d.types.map((t) => `<span>${TYPES[t]}</span>`).join('')}</div>
       ${d.study ? '<div class="acts"><button class="btn" data-s>ศึกษาพระแก้วมรกตและเครื่องทรงสามฤดู</button></div>' : ''}
+      ${d.look ? `<div class="look"><b>ลองสังเกต</b>${d.look}</div>` : ''}
       <h3>ประวัติความเป็นมา</h3><p>${d.history}</p><h3>ความสำคัญ</h3><p>${d.meaning}</p><h3>รายละเอียดที่น่าสนใจ</h3><ul>${d.details.map((x) => `<li>${x}</li>`).join('')}</ul>
+      ${BONUS.needs.includes(id) && BONUS.needs.every((k) => store.isFound(k)) ? `<div class="look bonus"><b>เรื่องเชื่อมสองวัด: ${BONUS.title}</b>${BONUS.body}</div>` : ''}
       <h3>แหล่งอ้างอิง</h3><p>${sources(d.src)}</p>${d.reviewed ? '' : '<p class="note">เนื้อหาฉบับร่าง รอผู้เชี่ยวชาญตรวจทานก่อนใช้จริง</p>'}</div></div>`, back);
     n.querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => { store.setCover(id, b.dataset.c); this.info(id, back); }));
     const s = n.querySelector('[data-s]'); if (s) s.onclick = () => this.study(() => this.info(id, back));

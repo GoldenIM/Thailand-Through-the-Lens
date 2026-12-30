@@ -145,7 +145,7 @@ export function buildWatArun(engine) {
   // the small ubosot and vihara of the Ayutthaya-period temple, facing the river
   for (const s of [-1, 1]) b.at(45, 0, s * 15, Math.PI / 2, 1, () => {
     P.hall(b, { hw: 3.2, hl: 5, ph: 0.8, wh: 4.2, porch: 2.2, aisle: 0.6, colR: 0.28, roofH: 4.6, sideDoors: false, interior: false, windows: 3, door: [1.5, 2.7], field: 'roofOrange', border: 'roofGreen', layers: 2, winSpire: false, spacing: 3, col: 'white' });
-    b.scan('wa_botnoi', 0, 5, 0, 9, 10, 16, { max: 42 });
+    b.scan(s < 0 ? 'wa_botnoi' : 'wa_vihara', 0, 5, 0, 9, 10, 16, { max: 42 });
   });
   for (const z of [-58, -40, -24, 24, 34, 44]) chineseSala(b, 56, z);
 
@@ -173,11 +173,12 @@ export function buildWatArun(engine) {
   run(X0, cz, Math.PI, Z1 - Z0); run((X0 + X1) / 2, Z0, Math.PI / 2, X1 - X0 + 5); run((X0 + X1) / 2, Z1, -Math.PI / 2, X1 - X0 + 5);
   const half = (Z1 - Z0) / 2 - 4.5; run(X1, Z0 + half / 2, 0, half); run(X1, Z1 - half / 2, 0, half);
   gate(b, 20.5, cz);
-  P.yaksha(b, { x: 28, z: cz + 5.4, ry: Math.PI / 2, skin: '#f2efe6', armour: '#cdbf9f', cloth: '#5c7fa3', crown: 'royal', heads: 3, id: 'wa_yak' }); // Sahatsadecha
-  P.yaksha(b, { x: 28, z: cz - 5.4, ry: Math.PI / 2, skin: '#2c7a4c', armour: '#4b8a63', cloth: '#a03d2e', crown: 'royal', heads: 2, id: 'wa_yak' }); // Thotsakan
+  P.yaksha(b, { x: 28, z: cz - 5.4, ry: Math.PI / 2, skin: '#f2efe6', armour: '#cdbf9f', cloth: '#5c7fa3', crown: 'royal', heads: 3, id: 'wa_yak' }); // Sahatsadecha
+  P.yaksha(b, { x: 28, z: cz + 5.4, ry: Math.PI / 2, skin: '#2c7a4c', armour: '#4b8a63', cloth: '#a03d2e', crown: 'royal', heads: 2, id: 'wa_yak' }); // Thotsakan, on the south side
   for (const [x, z] of [[X0 + 7, Z0 + 7], [X0 + 7, Z1 - 7], [X1 - 7, Z0 + 7], [X1 - 7, Z1 - 7]]) { b.prism(OCT, [[1.3, 0], [1.3, 0.8], [1, 1]], 'stone', { x, z }); for (let i = 0; i < 6; i++) b.prism(OCT, [[0.85 - i * 0.08, 0], [0.8 - i * 0.08, 0.8], [1.15 - i * 0.09, 0.9], [0.7 - i * 0.08, 1.15]], 'stone', { x, z, y: 1 + i * 1.12 }); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, x = cx + Math.cos(a) * 25, z = cz + Math.sin(a) * 16.4; b.prism(R2, [...K.moulding(0.8, 0, 1, 0.12), [0.65, 1], [0.6, 2], [0.8, 2.2]], 'ivory', { x, z }); b.prism(R2, K.mondopSpire(0.8, 2.4, 4), 'porcelain', { x, z, y: 2.2 }); }
-  for (let i = 0; i < 9; i++) for (const s of [1, -1]) { P.stoneMan(b, cx - 26 + i * 6.5, 0, cz + s * 19.2, s > 0 ? Math.PI : 0, 1.6); }
+  for (let i = 0; i < 9; i++) for (const s of [1, -1]) { P.stoneMan(b, cx - 26 + i * 6.5, 0, cz + s * 19.2, s > 0 ? Math.PI : 0, 1.6); b.scan('wa_stone', cx - 26 + i * 6.5, 0.85, cz + s * 19.2, 1.2, 1.9, 1.2, { max: 16 }); }
+  for (const [x, z, w, d] of [[X0 + 1.5, cz, 1.4, 40], [cx, Z0 + 1.5, 52, 1.4], [cx, Z1 - 1.5, 52, 1.4]]) b.scan('wa_cloister', x, 2.1, z, w, 1.9, d, { max: 16, edu: true });
 
   // planting
   for (const z of [-54, -50, 40, 45]) for (const x of [38, 28, 14, -4, -22]) K.tree(b, x + (z % 7), z, 0.9 + ((x * z) % 5 + 5) % 5 * 0.07);

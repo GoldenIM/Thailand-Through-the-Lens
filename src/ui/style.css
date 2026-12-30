@@ -77,3 +77,6 @@ kbd { font: 600 13px/1 'Sarabun'; display: inline-block; min-width: 24px; text-a
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
 #hud .foot::before { content: ''; position: absolute; inset: -50px -24px -22px; background: linear-gradient(transparent, rgba(10,26,28,.62)); z-index: -1; } #hud .foot:has(#spots.hide)::before { display: none; }
 #spots button { opacity: 1; }
+
+.look { margin: 16px 0 4px; padding: 12px 16px; border-left: 3px solid var(--lac); background: rgba(0, 0, 0, .04); } .look b { display: block; color: var(--lac); margin-bottom: 2px; } .look.bonus { margin-top: 18px; }
+.quiz { margin: 16px 0; } .quiz .chips { margin: 8px 0; }

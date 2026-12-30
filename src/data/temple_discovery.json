@@ -1,0 +1,916 @@
+{
+  "schemaVersion": 1,
+  "locale": "th-TH",
+  "scope": "Bangkok, current-day interpretive reconstruction. No georeferenced or measured site plan supplied.",
+  "axes": {
+    "unit": "metre",
+    "x": "east",
+    "y": "up",
+    "z": "south",
+    "north": "-Z"
+  },
+  "sites": {
+    "arun": {
+      "name": "วัดอรุณราชวราราม",
+      "origin": "prang.main, courtyard grade",
+      "mainPrang": {
+        "heightCandidatesM": [
+          {
+            "value": 61.2,
+            "source": "A1"
+          },
+          {
+            "value": 66.77,
+            "source": "A4"
+          },
+          {
+            "value": 81.85,
+            "source": "A5"
+          }
+        ],
+        "provisionalHeightM": 66.77,
+        "verifiedHeightM": null,
+        "reportedBasePerimeterM": 234,
+        "baseWidthM": null,
+        "notes": "Do not equate endpoints. Never use perimeter as width.",
+        "sources": [
+          "A2",
+          "A4",
+          "A5"
+        ]
+      },
+      "layout": {
+        "corners": [
+          "NW",
+          "NE",
+          "SW",
+          "SE"
+        ],
+        "mandapas": {
+          "N": "ประสูติ",
+          "E": "ตรัสรู้",
+          "S": "ปฐมเทศนา",
+          "W": "ปรินิพพาน"
+        },
+        "lowerStairsBySide": {
+          "N": 2,
+          "E": 2,
+          "S": 2,
+          "W": 2
+        },
+        "bearersBottomUp": [
+          [
+            "yaksha",
+            64
+          ],
+          [
+            "monkey",
+            56
+          ],
+          [
+            "deva",
+            52
+          ]
+        ],
+        "gateGuardians": {
+          "N": "สหัสเดชะ",
+          "S": "ทศกัณฐ์"
+        },
+        "sources": [
+          "A1",
+          "A3",
+          "A7"
+        ]
+      }
+    },
+    "kaew": {
+      "name": "วัดพระศรีรัตนศาสดาราม",
+      "origin": "ubosot.hall, courtyard grade",
+      "layout": {
+        "terraceSideOfHall": "N",
+        "terraceWestToEast": [
+          "chedi",
+          "mondop",
+          "pantheon"
+        ],
+        "terraceStairCounts": {
+          "N": 2,
+          "E": 1,
+          "S": 3,
+          "W": 1
+        },
+        "angkorSideOfMondop": "N",
+        "hallFront": "E",
+        "belfrySideOfHall": "S",
+        "muralBays": 178,
+        "reportedChediHeightM": 40,
+        "sources": [
+          "K3",
+          "K4",
+          "K5",
+          "K6",
+          "K9",
+          "K11",
+          "K14",
+          "K21"
+        ]
+      },
+      "sanctuary": {
+        "lapWidthM": 0.483,
+        "baseToRadianceM": 0.66,
+        "standingPairHeightM": 3,
+        "sources": [
+          "K16"
+        ]
+      }
+    }
+  },
+  "guardiansKaew": {
+    "heightReportedM": 6,
+    "sources": [
+      "K12",
+      "K13"
+    ],
+    "pairs": [
+      {
+        "side": "W",
+        "landmark": "ประตูเกยหลัง",
+        "members": [
+          {
+            "id": "kaew.guardian.1",
+            "name": "ทศกัณฐ์",
+            "color": "เขียว"
+          },
+          {
+            "id": "kaew.guardian.2",
+            "name": "สหัสเดชะ",
+            "color": "ขาว"
+          }
+        ]
+      },
+      {
+        "side": "W",
+        "landmark": null,
+        "members": [
+          {
+            "id": "kaew.guardian.3",
+            "name": "ไมยราพณ์",
+            "color": "ม่วงอ่อน"
+          },
+          {
+            "id": "kaew.guardian.4",
+            "name": "วิรุฬจำบัง",
+            "color": "เขียวเจือดำ"
+          }
+        ]
+      },
+      {
+        "side": "E",
+        "landmark": "หน้าปราสาทพระเทพบิดร",
+        "members": [
+          {
+            "id": "kaew.guardian.5",
+            "name": "สุริยาภพ",
+            "color": "แดง"
+          },
+          {
+            "id": "kaew.guardian.6",
+            "name": "อินทรชิต",
+            "color": "เขียว"
+          }
+        ]
+      },
+      {
+        "side": "E",
+        "landmark": "หน้าพระอุโบสถ",
+        "members": [
+          {
+            "id": "kaew.guardian.7",
+            "name": "มังกรกัณฐ์",
+            "color": "เขียวอ่อน"
+          },
+          {
+            "id": "kaew.guardian.8",
+            "name": "วิรุฬหก",
+            "color": "น้ำเงินเข้ม"
+          }
+        ]
+      },
+      {
+        "side": "S",
+        "landmark": "ประตูศรีรัตนศาสดา",
+        "members": [
+          {
+            "id": "kaew.guardian.9",
+            "name": "ทศคีรีธร",
+            "color": "น้ำตาล"
+          },
+          {
+            "id": "kaew.guardian.10",
+            "name": "ทศคีรีวัน",
+            "color": "เขียวแก่"
+          }
+        ]
+      },
+      {
+        "side": "W",
+        "landmark": "ประตูฤๅษี",
+        "members": [
+          {
+            "id": "kaew.guardian.11",
+            "name": "จักรวรรดิ",
+            "color": "ขาว"
+          },
+          {
+            "id": "kaew.guardian.12",
+            "name": "อัศกรรณมารา",
+            "color": "ม่วงเข้ม"
+          }
+        ]
+      }
+    ],
+    "memberOrderIsSpatial": false
+  },
+  "regalia": {
+    "unlockWith": "K11",
+    "sources": [
+      "K16",
+      "K17",
+      "K18",
+      "K19",
+      "V10"
+    ],
+    "calendar": "Thai lunar, first waning day. For actual dates use annual announcements.",
+    "variants": [
+      {
+        "id": "summer",
+        "label": "ฤดูร้อน",
+        "lunarMonth": 4,
+        "lookFor": "มงกุฎยอดสูง เครื่องต้นและสายสังวาลทองประดับอัญมณี"
+      },
+      {
+        "id": "rain",
+        "label": "ฤดูฝน",
+        "lunarMonth": 8,
+        "lookFor": "แนวห่มดอง ลายพุ่มข้าวบิณฑ์และพระศกลงยาสีน้ำเงินเข้ม"
+      },
+      {
+        "id": "winter",
+        "label": "ฤดูหนาว",
+        "lunarMonth": 12,
+        "lookFor": "แนวคลุมพระอังสาทั้งสองข้าง สังเกตผืนที่เกิดจากชิ้นทองร้อยต่อกัน"
+      }
+    ]
+  },
+  "journal": {
+    "lockedFields": [
+      "titleTH",
+      "lockedIcon"
+    ],
+    "groupsCountOnce": true,
+    "freePhotoAllowedOutsideStudy": true,
+    "crossSiteBonus": {
+      "requiresAll": [
+        "A07",
+        "K11"
+      ],
+      "title": "พระแก้วมรกตจากฝั่งธนบุรีสู่กรุงรัตนโกสินทร์",
+      "sources": [
+        "A11",
+        "K16"
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "A01",
+      "site": "arun",
+      "titleTH": "พระปรางค์ประธาน",
+      "titleEN": "Central Prang",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.prang.main",
+      "bodyTH": "ดูการซ้อนชั้นจากฐานกว้างขึ้นไปยังยอดเรียว รูปทรงนี้เป็นจุดสังเกตของวัดเมื่อมองมาจากแม่น้ำ",
+      "sources": [
+        "A1",
+        "A2"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A02",
+      "site": "arun",
+      "titleTH": "ปรางค์ทิศ",
+      "titleEN": "Corner Prangs",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.prang.corner.*",
+      "bodyTH": "ปรางค์เล็กทั้งสี่อยู่ตามมุม ลองเทียบรูปเทวดาทรงม้าในซุ้มกับประติมากรรมบนปรางค์ประธาน",
+      "sources": [
+        "A1",
+        "A3"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A03",
+      "site": "arun",
+      "titleTH": "มณฑปทิศ",
+      "titleEN": "Cardinal Mandapas",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.mandapa.*",
+      "bodyTH": "มณฑปทั้งสี่อยู่ตามแกนทิศ เล่าพุทธประวัติตั้งแต่ประสูติจนถึงปรินิพพาน เลือกดูแต่ละทิศเพื่อเทียบเหตุการณ์",
+      "sources": [
+        "A1",
+        "A3"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A04",
+      "site": "arun",
+      "titleTH": "พระอินทร์ทรงช้างเอราวัณ",
+      "titleEN": "Indra on Erawan",
+      "category": "sculpture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.prang.main.indra.*",
+      "bodyTH": "ลองมองเหนือแนวพลแบกขึ้นไป แต่ละด้านของเรือนธาตุมีซุ้มพระอินทร์ทรงช้างเอราวัณ",
+      "sources": [
+        "A2",
+        "A3"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A05",
+      "site": "arun",
+      "titleTH": "พลแบก",
+      "titleEN": "Supporting Figures",
+      "category": "sculpture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.prang.main.bearer.*",
+      "bodyTH": "มองจากล่างขึ้นบน จะเห็นยักษ์ กระบี่ซึ่งหมายถึงวานร และเทวดาอยู่คนละชั้น สังเกตเครื่องแต่งกายและใบหน้าของแต่ละกลุ่ม",
+      "sources": [
+        "A3"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A06",
+      "site": "arun",
+      "titleTH": "ลายดอกไม้จากเครื่องถ้วย",
+      "titleEN": "Porcelain Flowers",
+      "category": "craft",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.prang.main.flower.*",
+      "bodyTH": "สังเกตรูปทรงของชิ้นกระเบื้องและเครื่องถ้วย ช่างนำสีและเส้นขอบของชิ้นเล็ก ๆ มาประกอบเป็นกลีบดอกและใบไม้",
+      "sources": [
+        "A2",
+        "A12"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A07",
+      "site": "arun",
+      "titleTH": "พระวิหารน้อย",
+      "titleEN": "Vihara Noi",
+      "category": "history",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.old.vihara",
+      "bodyTH": "สำนักพระราชวังเล่าว่าพระแก้วมรกตเคยประดิษฐานที่นี่ในสมัยธนบุรี ปัจจุบันประดิษฐานที่วัดพระศรีรัตนศาสดาราม",
+      "sources": [
+        "K16",
+        "A11"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A08",
+      "site": "arun",
+      "titleTH": "ซุ้มประตูยอดมงกุฎ",
+      "titleEN": "Crown Gate",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.ubosot.gate",
+      "bodyTH": "ซุ้มนี้อยู่กึ่งกลางระเบียงด้านตะวันออก ยอดมงกุฎเหนือหลังคาเป็นจุดสังเกตทางเข้าสู่เขตพระอุโบสถ",
+      "sources": [
+        "A3",
+        "A7"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A09",
+      "site": "arun",
+      "titleTH": "ยักษ์วัดแจ้ง",
+      "titleEN": "Wat Arun Guardians",
+      "category": "sculpture",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.ubosot.guardian.*",
+      "bodyTH": "สหัสเดชะมีกายสีขาวและทศกัณฐ์มีกายสีเขียว ทั้งคู่กุมกระบองอยู่ข้างซุ้ม ลองดูว่ากระเบื้องเคลือบช่วยสร้างลวดลายเครื่องแต่งกายอย่างไร",
+      "sources": [
+        "A3",
+        "A7"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A10",
+      "site": "arun",
+      "titleTH": "พระอุโบสถวัดอรุณ",
+      "titleEN": "Wat Arun Ordination Hall",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.ubosot.hall",
+      "bodyTH": "สังเกตเทวดาถือพระขรรค์บนหน้าบัน แล้วเทียบกับหน้าบันพระอุโบสถที่วัดพระแก้ว ภาพบนอาคารที่ทำหน้าที่คล้ายกันต่างกันอย่างไร",
+      "sources": [
+        "A3",
+        "K4"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A11",
+      "site": "arun",
+      "titleTH": "ตุ๊กตาหินทหารจีน",
+      "titleEN": "Stone Figures of Chinese Soldiers",
+      "category": "sculpture",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "arun.ubosot.stone.*",
+      "bodyTH": "รอบพระระเบียงมีรูปทหารจีนแกะสลักจากหิน ลองเปรียบเทียบผิวหินกับผิวกระเบื้องเคลือบของยักษ์ที่ซุ้มประตู",
+      "sources": [
+        "A3",
+        "A7"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "A12",
+      "site": "arun",
+      "titleTH": "พระพุทธรูปในพระระเบียง",
+      "titleEN": "Cloister Buddha Images",
+      "category": "buddha",
+      "views": [
+        "study"
+      ],
+      "unlock": "studyScan",
+      "nodePattern": "arun.ubosot.cloister.buddha.*",
+      "bodyTH": "พระพุทธรูปปางมารวิชัยประดิษฐานเรียงรายในพระระเบียง งานศึกษาระบุจำนวนรวม 120 องค์",
+      "sources": [
+        "A3"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K01",
+      "site": "kaew",
+      "titleTH": "พระอุโบสถวัดพระแก้ว",
+      "titleEN": "Chapel of the Emerald Buddha",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.ubosot.hall",
+      "bodyTH": "หน้าบันเป็นภาพพระนารายณ์ทรงครุฑ ด้านล่างของอาคารก็มีครุฑเช่นกัน ลองหาว่าครุฑสองตำแหน่งนี้ทำท่าต่างกันอย่างไร",
+      "sources": [
+        "K4"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K02",
+      "site": "kaew",
+      "titleTH": "ครุฑยุดนาค",
+      "titleEN": "Garuda Grasping Nagas",
+      "category": "sculpture",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.ubosot.garuda.*",
+      "bodyTH": "ประติมากรรมครุฑยุดนาคเรียงตามแนวฐานพระอุโบสถ ลองเดินเลียบฐานเพื่อดูจังหวะการวางซ้ำและเงาใต้ปีก",
+      "sources": [
+        "K4"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K03",
+      "site": "kaew",
+      "titleTH": "พระศรีรัตนเจดีย์",
+      "titleEN": "Phra Si Rattana Chedi",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.terrace.chedi",
+      "bodyTH": "เจดีย์ทรงระฆังสร้างในรัชกาลที่ 4 ต่อมารัชกาลที่ 5 โปรดให้ประดับกระเบื้องสีทองจากอิตาลี สังเกตช่องคูหาที่แยกออกไปสี่ทิศ",
+      "sources": [
+        "K6",
+        "K7"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K04",
+      "site": "kaew",
+      "titleTH": "พระมณฑป",
+      "titleEN": "Phra Mondop",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.terrace.mondop",
+      "bodyTH": "อาคารผังสี่เหลี่ยมจัตุรัสนี้สร้างเพื่อประดิษฐานพระไตรปิฎกฉบับทอง ลองซูมดูจั่วเล็กบนหลังคากับกระดิ่งรอบชายคา",
+      "sources": [
+        "K8"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K05",
+      "site": "kaew",
+      "titleTH": "ปราสาทพระเทพบิดร",
+      "titleEN": "Royal Pantheon",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.terrace.pantheon",
+      "bodyTH": "หน้าบันสี่ทิศแสดงพระราชสัญลักษณ์ต่างกัน ลองเปรียบเทียบพระมหามงกุฎด้านตะวันออกกับอุณาโลมด้านเหนือ",
+      "sources": [
+        "K9"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K06",
+      "site": "kaew",
+      "titleTH": "นครวัดจำลอง",
+      "titleEN": "Model of Angkor Wat",
+      "category": "artifact",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.terrace.angkor",
+      "bodyTH": "แบบจำลองนี้เริ่มจากพระราชดำริในรัชกาลที่ 4 ให้เดินทางไปถ่ายแบบปราสาทนครวัดในกัมพูชา สังเกตการซ้อนของแนวระเบียงและยอดปราสาท",
+      "sources": [
+        "K10",
+        "K11"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K07",
+      "site": "kaew",
+      "titleTH": "ยักษ์ทวารบาล",
+      "titleEN": "Giant Guardians",
+      "category": "sculpture",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.guardian.*",
+      "bodyTH": "ยักษ์หกคู่หันเข้าหาพระอุโบสถ ลองเทียบสีผิวและปลายจมูกเพื่อแยกตัวละครในรามเกียรติ์",
+      "sources": [
+        "K12",
+        "K13"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K08",
+      "site": "kaew",
+      "titleTH": "จิตรกรรมรามเกียรติ์",
+      "titleEN": "Ramakien Murals",
+      "category": "mural",
+      "views": [
+        "walk"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.cloister.mural.*",
+      "bodyTH": "พระระเบียงเล่ารามเกียรติ์ต่อเนื่อง 178 ห้อง ห้องแรกอยู่หน้าพระวิหารยอด เล่าเรื่องพระชนกฤๅษีไถพบนางสีดา",
+      "sources": [
+        "K14",
+        "K15"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K09",
+      "site": "kaew",
+      "titleTH": "พระอัษฎามหาเจดีย์",
+      "titleEN": "Eight Prangs",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.outer.prang.*",
+      "bodyTH": "พระปรางค์แปดองค์เรียงตามแนวเหนือ–ใต้ สีต่างกัน ลองสังเกตว่ารูปทรงซ้ำกันช่วยให้มองเห็นความต่างของสีอย่างไร",
+      "sources": [
+        "K2",
+        "K20"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K10",
+      "site": "kaew",
+      "titleTH": "หอระฆัง",
+      "titleEN": "Belfry",
+      "category": "architecture",
+      "views": [
+        "walk",
+        "virtualAerial"
+      ],
+      "unlock": "savePhoto",
+      "nodePattern": "kaew.south.belfry",
+      "bodyTH": "หอระฆังอยู่ทางใต้ของพระอุโบสถ ลองใช้เป็นจุดสังเกตเพื่อแยกด้านนี้จากด้านที่มีฐานไพที",
+      "sources": [
+        "K3",
+        "K21"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K11",
+      "site": "kaew",
+      "titleTH": "พระแก้วมรกต",
+      "titleEN": "Emerald Buddha",
+      "category": "buddha",
+      "views": [
+        "study"
+      ],
+      "unlock": "studyScan",
+      "nodePattern": "kaew.sanctuary.emerald",
+      "bodyTH": "พระพุทธมหามณีรัตนปฏิมากรแกะจากหยกสีเขียวทึบชิ้นเดียว มีหน้าตักกว้าง 48.3 ซม. ลองเปรียบเทียบเครื่องทรงสามฤดูโดยสังเกตพระเศียรและแนวคลุมพระอังสา",
+      "sources": [
+        "K16",
+        "K17",
+        "K18",
+        "K19"
+      ],
+      "reviewStatus": "researchDraft"
+    },
+    {
+      "id": "K12",
+      "site": "kaew",
+      "titleTH": "พระพุทธรูปยืนคู่หน้าฐานชุกชี",
+      "titleEN": "Standing Buddha Pair",
+      "category": "buddha",
+      "views": [
+        "study"
+      ],
+      "unlock": "studyScan",
+      "nodePattern": "kaew.sanctuary.standing.*",
+      "bodyTH": "พระพุทธรูปยืนทรงเครื่องปางห้ามสมุทรคู่นี้สูงองค์ละ 3 เมตร ประดิษฐานหน้าฐานชุกชี ความสูงที่เห็นจึงต่างจากขนาดองค์พระแก้วมรกตในบุษบก",
+      "sources": [
+        "K16"
+      ],
+      "reviewStatus": "researchDraft"
+    }
+  ],
+  "sources": {
+    "A1": {
+      "name": "UNESCO Tentative Lists • ข้อเสนอของไทย ลำดับ 6821 ผังและประวัติ ไม่ใช่ผลรังวัด",
+      "url": "https://whc.unesco.org/en/tentativelists/6821"
+    },
+    "A2": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • พระปรางค์ โครงสร้างและขนาดหน่วยไทย",
+      "url": "https://seaarts.sac.or.th/artwork/11?lang=th"
+    },
+    "A3": {
+      "name": "มหาวิทยาลัยศรีนครินทรวิโรฒ • PDF ภาพ 34–36 แบ่งเขต และภาพ 41–53 ฐานถึงยอด ปรางค์บริวาร มณฑป",
+      "url": "https://ir.swu.ac.th/server/api/core/bitstreams/a080227f-373c-4c07-a5ce-03c54208c7da/content#page=61"
+    },
+    "A4": {
+      "name": "วารสารวิจิตรศิลป์ • เชิงอรรถ 3 ระบุ 66.77 ม.",
+      "url": "https://so02.tci-thaijo.org/index.php/fineartsjournal/article/download/94231/73676/234154#page=19"
+    },
+    "A5": {
+      "name": "เอกสารวิจัยในคลัง สกว. • PDF หน้า 62 ระบุ 81.85 ม. และวัดรอบฐาน 234 ม.",
+      "url": "https://elibrary.tsri.or.th/fullP/RDG5550018/RDG5550018V04/RDG5550018V04_full.pdf#page=62"
+    },
+    "A6": {
+      "name": "หอสมุดจุฬาฯ • รายการหนังสือ พีระพัฒน์ สำราญ แบบสำรวจรังวัดสถาปัตยกรรม วัดอรุณราชวราราม",
+      "url": "https://www.car.chula.ac.th/display7.php?bib=b2275817"
+    },
+    "A7": {
+      "name": "กรมศิลปากร • ยักษ์วัดแจ้งและลายเส้น หน้า PDF 7",
+      "url": "https://www.finearts.go.th/storage/contents/detail_file/DGYsu2CYDJHQuLnQDwEe94txMvEXIUG9NR3JxWc0.pdf#page=7"
+    },
+    "A8": {
+      "name": "มหาวิทยาลัยกรุงเทพธนบุรี • รูปด้านหน้าบัน หน้า PDF 90",
+      "url": "https://bkkthon.ac.th/home/user_files/department/department-23/files/is_56_3.pdf#page=90"
+    },
+    "A9": {
+      "name": "ประวัติวัดทั่วราชอาณาจักรฉบับออนไลน์ • สีและวัสดุพระอุโบสถ ใช้ประกอบ",
+      "url": "https://books.classstart.org/thai-buddhist-temples/01/%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%AD%E0%B8%A3%E0%B8%B8%E0%B8%93%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%A7%E0%B8%A3%E0%B8%B2%E0%B8%A3%E0%B8%B2%E0%B8%A1.html"
+    },
+    "A10": {
+      "name": "ศูนย์ข้อมูลมรดกโลก มรดกธรรม • โบสถ์น้อยทางเหนือของคู่ด้านหน้า",
+      "url": "https://new.thaihd.org/detail.php?id=6"
+    },
+    "A11": {
+      "name": "มหาวิทยาลัยศิลปากร • การศึกษาสถาปัตยกรรมวัดอรุณราชวราราม",
+      "url": "https://sure.su.ac.th/xmlui/handle/123456789/2727?attempt=2&attempt=3&locale-attribute=th"
+    },
+    "A12": {
+      "name": "การท่องเที่ยวแห่งประเทศไทย • วัสดุและลวดลายพระปรางค์",
+      "url": "https://thai.tourismthailand.org/Attraction/%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%9B%E0%B8%A3%E0%B8%B2%E0%B8%87%E0%B8%84%E0%B9%8C%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%AD%E0%B8%A3%E0%B8%B8%E0%B8%93%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%A7%E0%B8%A3%E0%B8%B2%E0%B8%A3%E0%B8%B2%E0%B8%A1%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%A7%E0%B8%A3%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%A7%E0%B8%B4%E0%B8%AB%E0%B8%B2%E0%B8%A3"
+    },
+    "K1": {
+      "name": "สำนักพระราชวัง • แผนผังภาษาไทย ให้ดูเลขอาคารคู่กับฉบับอังกฤษ",
+      "url": "https://www.royalgrandpalace.th/download/plan_v_2025_tha.pdf#page=1"
+    },
+    "K2": {
+      "name": "สำนักพระราชวัง • ผังนักท่องเที่ยวภาษาอังกฤษและรหัสโซน",
+      "url": "https://www.royalgrandpalace.th/download/plan_v_2025_eng.pdf#page=1"
+    },
+    "K3": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • ภาพรวมวัดและความสัมพันธ์ของอาคาร",
+      "url": "https://seaarts.sac.or.th/artwork/338"
+    },
+    "K4": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • พระอุโบสถ หลังคา ซุ้ม เสา ฐาน",
+      "url": "https://seaarts.sac.or.th/artwork/1"
+    },
+    "K5": {
+      "name": "มหาวิทยาลัยศิลปากร • ฐานไพที ภาพที่ 52 และคำบรรยายบันได",
+      "url": "https://sure.su.ac.th/xmlui/bitstream/handle/123456789/12826/fulltext.pdf?isAllowed=y&sequence=2#page=189"
+    },
+    "K6": {
+      "name": "สำนักพระราชวัง • พระศรีรัตนเจดีย์ ขนาดและประวัติ",
+      "url": "https://www.royalgrandpalace.th/th/discover/architecture/1/phra-sri-rattana-chedi"
+    },
+    "K7": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • รูปทรงและส่วนประกอบพระศรีรัตนเจดีย์",
+      "url": "https://seaarts.sac.or.th/artwork/3"
+    },
+    "K8": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • พระมณฑป",
+      "url": "https://seaarts.sac.or.th/artwork/4?lang=th"
+    },
+    "K9": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • ปราสาทพระเทพบิดรและหน้าบัน",
+      "url": "https://seaarts.sac.or.th/artwork/2"
+    },
+    "K10": {
+      "name": "ศูนย์มานุษยวิทยาสิรินธร • นครวัดจำลอง",
+      "url": "https://seaarts.sac.or.th/artwork/335?lang=th"
+    },
+    "K11": {
+      "name": "กรุงเทพมหานคร • ตำแหน่งนครวัดจำลอง",
+      "url": "https://webportal.bangkok.go.th/public/user_files_editor/354/aboutcpud/study%20report/2565/1.%E0%B8%95.%E0%B8%84.64-%E0%B9%80%E0%B8%A1.%E0%B8%A2%2065/3.%E0%B8%A3%E0%B8%B2%E0%B8%A2%E0%B8%87%E0%B8%B2%E0%B8%99%E0%B8%9B%E0%B8%B5%202565%20%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B9%80%E0%B8%8A%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%A1%E0%B8%95%E0%B9%88%E0%B8%AD%E0%B8%A3%E0%B8%B0%E0%B8%9A%E0%B8%9A%E0%B8%82%E0%B8%99%E0%B8%AA%E0%B9%88%E0%B8%87%E0%B8%A1%E0%B8%A7%E0%B8%A5%E0%B8%8A%E0%B8%99%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%81%E0%B8%B1%E0%B8%9A%E0%B8%A3%E0%B8%B0%E0%B8%9A%E0%B8%9A%E0%B8%AA%E0%B8%B1%E0%B8%8D%E0%B8%88%E0%B8%A3%E0%B8%97%E0%B8%B2%E0%B8%87%E0%B9%80%E0%B8%97%E0%B9%89%E0%B8%B2%E0%B9%80%E0%B8%9E%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%97%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%B5%E0%B9%88%E0%B8%A2%E0%B8%A7%20%E0%B8%81%E0%B8%A3%E0%B8%93%E0%B8%B5%E0%B8%A8%E0%B8%B6%E0%B8%81%E0%B8%A9%E0%B8%B2%E0%B8%97%E0%B9%88%E0%B8%B2%E0%B8%8A%E0%B9%89%E0%B8%B2%E0%B8%87%20%E0%B8%97%E0%B9%88%E0%B8%B2%E0%B9%80%E0%B8%95%E0%B8%B5%E0%B8%A2%E0%B8%99%E0%B9%81%E0%B8%A5%E0%B8%B0.pdf#page=49"
+    },
+    "K12": {
+      "name": "สำนักพระราชวัง • ยักษ์ทวารบาล 12 ตน ชื่อ สีและขนาด",
+      "url": "https://www.royalgrandpalace.th/th/discover/architecture/1/giant-asura-guardians"
+    },
+    "K13": {
+      "name": "งานวิชาการ • กลุ่มยักษ์ตามด้านพระระเบียง",
+      "url": "https://mhesi.nrct.go.th/archives/files/original/14afe1746d71f1c73f31a3d31a358c58d2048498.pdf#page=19"
+    },
+    "K14": {
+      "name": "สำนักพระราชวัง • พระระเบียงคด จิตรกรรมและทิศการอ่าน",
+      "url": "https://www.royalgrandpalace.th/th/discover/architecture/1/the-cloisters"
+    },
+    "K15": {
+      "name": "สำนักพระราชวัง • รามเกียรติ์ห้อง 1",
+      "url": "https://www.royalgrandpalace.th/th/discover/architecture/1/the-cloisters/1"
+    },
+    "K16": {
+      "name": "สำนักพระราชวัง • พระแก้วมรกต ขนาด ประวัติ ฐานชุกชีและเครื่องทรง",
+      "url": "https://www.royalgrandpalace.th/th/discover/architecture/1/the-emerald-buddha"
+    },
+    "K17": {
+      "name": "กรมศิลปากร • พระราชพิธีเปลี่ยนเครื่องทรง",
+      "url": "https://www.finearts.go.th/performing/view/12430-%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%9E%E0%B8%B4%E0%B8%98%E0%B8%B5%E0%B9%80%E0%B8%9B%E0%B8%A5%E0%B8%B5%E0%B9%88%E0%B8%A2%E0%B8%99%E0%B9%80%E0%B8%84%E0%B8%A3%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%87%E0%B8%97%E0%B8%A3%E0%B8%87%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%9E%E0%B8%B8%E0%B8%97%E0%B8%98%E0%B8%A1%E0%B8%AB%E0%B8%B2%E0%B8%A1%E0%B8%93%E0%B8%B5%E0%B8%A3%E0%B8%B1%E0%B8%95%E0%B8%99%E0%B8%9B%E0%B8%8F%E0%B8%B4%E0%B8%A1%E0%B8%B2%E0%B8%81%E0%B8%A3--%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B9%81%E0%B8%81%E0%B9%89%E0%B8%A7%E0%B8%A1%E0%B8%A3%E0%B8%81%E0%B8%95-"
+    },
+    "K18": {
+      "name": "หอสมุด มจธ. • รายละเอียดเครื่องทรงร้อนและฝน",
+      "url": "https://www.lib.kmutt.ac.th/king-ramaix-chapter13/"
+    },
+    "K19": {
+      "name": "สพฐ. • รายละเอียดเครื่องทรงสามฤดูและบุษบก หน้า PDF 89",
+      "url": "https://academic.obec.go.th/web/images/document/1762497134_d_1.pdf#page=89"
+    },
+    "K20": {
+      "name": "ชุดความรู้ศิลปวัฒนธรรม ม.บูรพา บนเว็บไซต์โรงเรียน • พระปรางค์แปดองค์และเจดีย์คู่",
+      "url": "https://www.nkw.ac.th/courseware/www.nectec.or.th/courseware/siamculture/travel/knowledge/watprakaew01.html"
+    },
+    "K21": {
+      "name": "มหาวิทยาลัยศิลปากร • หอระฆังและพระศรีรัตนเจดีย์",
+      "url": "https://digital.lib.su.ac.th/art-asean/?page_id=918"
+    },
+    "K22": {
+      "name": "สำนักพระราชวัง • ประวัติและผังเขตวัด",
+      "url": "https://www.royalgrandpalace.th/th/discover/history"
+    },
+    "V1": {
+      "name": "ภาพปรางค์บริวาร วัดอรุณ",
+      "url": "https://commons.wikimedia.org/wiki/Category%3AWat_Arun%2C_secondary_prang"
+    },
+    "V2": {
+      "name": "ภาพมณฑปทิศ วัดอรุณ",
+      "url": "https://commons.wikimedia.org/wiki/Category%3AWat_Arun%2C_secondary_mondop"
+    },
+    "V3": {
+      "name": "ภาพรายละเอียดผิว วัดอรุณ",
+      "url": "https://commons.wikimedia.org/wiki/Category%3ADetails_of_Wat_Arun"
+    },
+    "V4": {
+      "name": "ภาพซุ้มทางเข้าพระอุโบสถ วัดอรุณ",
+      "url": "https://commons.wikimedia.org/wiki/Category%3AWat_Arun%2C_entrance_to_ordination_hall"
+    },
+    "V5": {
+      "name": "ภาพพระอุโบสถ วัดอรุณ",
+      "url": "https://commons.wikimedia.org/wiki/Category%3AUbosot_of_Wat_Arun"
+    },
+    "V6": {
+      "name": "ผังวัดพระแก้วมีชื่อกำกับบน Wikimedia Commons • ตรวจสัญญาอนุญาตและมาตราส่วนก่อนใช้",
+      "url": "https://commons.wikimedia.org/wiki/File%3APlan_of_Wat_Phra_Kaew_%28with_labels%29.svg"
+    },
+    "V7": {
+      "name": "ภาพพระมณฑป วัดพระแก้ว",
+      "url": "https://commons.wikimedia.org/wiki/Category%3APhra_Mondop%2C_Wat_Phra_Kaew"
+    },
+    "V8": {
+      "name": "ภาพปราสาทพระเทพบิดร",
+      "url": "https://commons.wikimedia.org/wiki/Category%3ARoyal_Pantheon_of_Wat_Phra_Kaew"
+    },
+    "V9": {
+      "name": "ภาพรายละเอียด วัดพระแก้ว",
+      "url": "https://commons.wikimedia.org/wiki/Category%3ADetails_of_Wat_Phra_Kaew"
+    },
+    "V10": {
+      "name": "ภาพเปรียบเทียบสามฤดู • Sodacan, CC BY-SA 4.0, จากซ้าย ฤดูร้อน–ฝน–หนาว",
+      "url": "https://commons.wikimedia.org/wiki/File%3AThe_Emerald_Buddha_adorned_with_three_seasons_regalia.jpg"
+    },
+    "P1": {
+      "name": "สำนักพระราชวัง • ข้อมูลการเข้าชมและเขตห้ามบิน",
+      "url": "https://www.royalgrandpalace.th/en/visit/practical-information"
+    },
+    "P2": {
+      "name": "ระเบียบหน่วยราชการในพระองค์ฯ พ.ศ. 2567 โดยเฉพาะหน้า 4 ข้อ 11",
+      "url": "https://cdn.royalgrandpalace.th/images/visit/%E0%B8%A3%E0%B8%B0%E0%B9%80%E0%B8%9A%E0%B8%B5%E0%B8%A2%E0%B8%9A%E0%B8%AB%E0%B8%99%E0%B9%88%E0%B8%A7%E0%B8%A2%E0%B8%A3%E0%B8%B2%E0%B8%8A%E0%B8%81%E0%B8%B2%E0%B8%A3%E0%B8%AF%E0%B9%80%E0%B8%82%E0%B9%89%E0%B8%B2%E0%B8%8A%E0%B8%A1%E0%B8%A7%E0%B8%B1%E0%B8%94%E0%B8%A7%E0%B8%B1%E0%B8%872567.pdf"
+    },
+    "P3": {
+      "name": "Google Maps Platform Terms • ค้นคำว่า No Creating Content และ trace",
+      "url": "https://cloud.google.com/maps-platform/terms"
+    }
+  }
+}

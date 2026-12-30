@@ -18,7 +18,7 @@ const CROWN = {
   cock: [[0.26, 4.75], [0.16, 4.95], [0.1, 5.3], [0.12, 5.5], [0.02, 5.8]], royal: [[0.28, 4.7], [0.24, 4.85], [0.2, 4.95], [0.16, 5.05], [0.1, 5.2], [0.02, 5.8]],
 };
 // Ramakien guardian facing +z, about 5.8 m to the crown tip at s=1.
-export function yaksha(b, { x, y = 0, z, ry, skin, armour, cloth = '#8c2b2f', crown = 'royal', heads = 0, trunk = false, s = 1, id }) {
+export function yaksha(b, { x, y = 0, z, ry, skin, armour, cloth = '#8c2b2f', crown = 'royal', heads = 0, trunk = false, tall, s = tall ? tall / (CROWN[crown].at(-1)[1] + 0.45 + (heads > 1 ? 0.55 : 0)) : 1, id }) { // tall = metres to the crown tip
   const m = new THREE.Mesh(S.tint(S.yakshaBody(), [skin, armour, '#e0aa3e', '#f7f2e4', '#1b1714', '#b3202a', cloth]), b.m.painted);
   b.at(x, y, z, ry, s, () => {
     b.mesh(m, 0, 0.55, 0);
@@ -60,6 +60,8 @@ export function stoneMan(b, x, y, z, ry, s) { b.instance('stoneman', T('stoneman
 export function goldBuddha(b, mudra, x, y, z, ry, s) {
   const key = 'buddha' + mudra; b.instance(key, T(key, S.buddha(mudra), ['#e8b650', '#a8752a', '#f6d684']), 'gilded', { x, y, z, ry, s });
 }
+
+export function standingBuddha(b, x, y, z, ry, h) { b.instance('standing', T('standing', S.standingBuddha(), ['#e8b650', '#d79a35', '#f6d684']), 'gilded', { x, y, z, ry, s: h }); }
 
 /* Ordination/assembly hall. Local +z is the front; walls at ±hw, ±hl; floor at y=ph. */
 export function hall(b, o) {

@@ -25,7 +25,7 @@ function ubosot(b) {
       for (const s of [1, -1]) for (const t of [1, -1]) b.box(0.11, 2.15, 0.11, 'goldFine', s * 0.95, 4.2, t * 0.95, { collide: false });
       b.prism(R2, K.mondopSpire(1.25, 2.85, 5), 'goldFine', { y: 6.35, collide: false });
       const g = emeraldBuddha(currentSeason()); b.mesh(g, 0, 4.88, 0.05, 0, 0.92); g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      for (const s of [1, -1]) { P.goldFigure(b, 'deva', s * 3.1, 1.3, 2.9, 0, 2.7); P.goldFigure(b, 'deva', s * 2.1, 2.4, 1.9, 0, 1.7); P.goldFigure(b, 'deva', s * 1.4, 3.4, 1.3, 0, 1.1); P.goldFigure(b, 'deva', s * 2.9, 1.3, -1, 0, 1.8); for (const z of [5, 6.2]) b.lathe([[0.25, 0], [0.12, 0.3], [0.1, 1.5], [0.4, 1.7], [0.02, 2.4]], 'goldPlain', { x: s * 3.3, z, seg: 12, collide: false }); }
+      for (const s of [1, -1]) { b.prism(R2, K.moulding(0.62, 0, 0.8, 0.1), 'goldFine', { x: s * 2.7, z: 5.1 }); P.standingBuddha(b, s * 2.7, 0.8, 5.1, 0, 3); b.scan('wp_standing', s * 2.7, 2.3, 5.1, 1.1, 3, 1, { max: 24, edu: true }); P.goldFigure(b, 'deva', s * 2.1, 2.4, 1.9, 0, 1.7); P.goldFigure(b, 'deva', s * 1.4, 3.4, 1.3, 0, 1.1); P.goldFigure(b, 'deva', s * 2.9, 1.3, -1, 0, 1.8); for (const z of [5, 6.2]) b.lathe([[0.25, 0], [0.12, 0.3], [0.1, 1.5], [0.4, 1.7], [0.02, 2.4]], 'goldPlain', { x: s * 4.2, z, seg: 12, collide: false }); }
       b.box(8, 0.8, 0.12, 'goldFine', 0, 0, 7); // visitors' rail
       b.light(0, 6.8, 5.5, '#ffe0a8', 42, 20); b.light(0, 5.6, 1.9, '#fff0d8', 5, 5);
       b.scan('wp_emerald', 0, 5.5, 0.05, 1.5, 1.7, 1.3, { max: 24, edu: true });
@@ -104,6 +104,17 @@ function angkor(b, x, z) { // stone model of Angkor Wat, about 1:20
   });
 }
 
+function belfry(b, x, z) { // position and size are estimates; sources only place it south of the ubosot
+  b.at(x, 0, z, 0, 1, () => {
+    b.prism(R2, [...K.moulding(3, 0, 1, 0.2), [2.6, 1], [2.45, 4.4], [2.9, 4.8], [2.9, 5.2]], 'porcelainFine');
+    for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => K.portal(b, 0, 1, 2.52, 0, 1.2, 2.5, { spire: false }));
+    for (const s of [1, -1]) for (const t of [1, -1]) b.prism(R2, [[0.42, 5.2], [0.32, 5.6], [0.3, 8.6], [0.42, 9]], 'porcelainFine', { x: s * 2, z: t * 2 });
+    b.box(4.4, 0.2, 0.25, 'wood', 0, 8.7, 0, { collide: false }); b.lathe([[0, 8.7], [0.3, 8.5], [0.5, 8], [0.56, 7.2], [0.7, 6.8], [0.62, 6.8], [0.5, 7.1]], 'goldPlain', { seg: 20, collide: false });
+    b.prism(R2, [[2.6, 9], [2.9, 9.2], [2.9, 9.6]], 'porcelainFine'); b.prism(R2, K.mondopSpire(2.8, 9.5, 5), 'gold', { y: 9.6 });
+    b.scan('wp_belfry', 0, 9.5, 0, 5.8, 19, 5.8, { max: 60 });
+  });
+}
+
 function prang8(b, x, z, mat) {
   b.at(x, 0, z, 0, 1, () => {
     b.prism(OCT, [[3.6, 0], [3.6, 0.8], ...K.moulding(3, 0.8, 1.6, 0.3), ...K.moulding(2.6, 2.4, 1.3, 0.25)], 'ivory');
@@ -122,10 +133,10 @@ export function buildWatPhraKaew(engine) {
   b.box(420, 1, 420, 'grass', 0, -1.03, 0); b.box(150, 1, 134, 'paving', 6, -1, -5);
   ubosot(b);
 
-  // Than Phaithi terrace
+  // Than Phaithi terrace: seven stairs, N2 S3 E1 W1
   const X0 = -47, X1 = 41, Z0 = -40, Z1 = -5, zc = -19.5, mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2, W = X1 - X0, D = Z1 - Z0;
   b.box(W, 0.4, D, 'marble', mx, 0, mz); b.box(W - 0.6, TY - 0.7, D - 0.6, 'white', mx, 0.4, mz); b.box(W, 0.3, D, 'marble', mx, TY - 0.3, mz);
-  const st = [[-22, Z1, 0], [9, Z1, 0], [-22, Z0, Math.PI], [9, Z0, Math.PI], [X1, zc, Math.PI / 2], [X0, zc, -Math.PI / 2]], run = 4.2;
+  const st = [[-22, Z1, 0], [-6, Z1, 0], [9, Z1, 0], [-22, Z0, Math.PI], [9, Z0, Math.PI], [X1, zc, Math.PI / 2], [X0, zc, -Math.PI / 2]], run = 4.2;
   for (const [x, z, r] of st) b.at(x, 0, z, r, 1, () => K.stairs(b, 0, 0, run, 0, 4, TY, run, 'marble', 'greenGlass'));
   const rail = (a, c, fix, alongX) => { const cuts = st.filter(([x, z]) => (alongX ? z === fix : x === fix)).map(([x, z]) => (alongX ? x : z)).sort((p, q) => p - q); let s = a; for (const q of [...cuts, null]) { const e = q === null ? c : q - 2.3; if (alongX) K.balustrade(b, s, fix + (fix === Z1 ? -0.3 : 0.3), e, fix + (fix === Z1 ? -0.3 : 0.3), TY, 'marble'); else K.balustrade(b, fix + (fix === X1 ? -0.3 : 0.3), s, fix + (fix === X1 ? -0.3 : 0.3), e, TY, 'marble'); s = q + 2.3; } };
   rail(X0, X1, Z1, true); rail(X0, X1, Z0, true); rail(Z0, Z1, X1, false); rail(Z0, Z1, X0, false);
@@ -136,6 +147,7 @@ export function buildWatPhraKaew(engine) {
   });
   for (const [x, z] of [[-15, -9.5], [3, -9.5], [-16, -33], [4.5, -33]]) { b.prism(R2, K.moulding(1.1, TY, 1.6, 0.15), 'ivory', { x, z }); for (const s of [1, -1]) for (const t of [1, -1]) b.box(0.12, 1.7, 0.12, 'goldFine', x + s * 0.7, TY + 1.6, z + t * 0.7, { collide: false }); b.prism(R2, K.mondopSpire(1, 3.6, 5), 'goldFine', { x, z, y: TY + 3.3 }); b.box(0.7, 1.1, 0.7, 'goldPlain', x, TY + 1.6, z, { collide: false }); }
 
+  belfry(b, 37, 39.5);
   // northern halls
   b.at(-28, 0, -49.5, Math.PI / 2, 1, () => P.hall(b, { hw: 2.6, hl: 7, ph: 0.8, wh: 5, porch: 1.4, aisle: 0.6, colR: 0.25, roofH: 4.6, interior: false, sideDoors: false, windows: 4, door: [1.4, 2.8], field: 'roofGreen', border: 'roofOrange', layers: 2, winSpire: false, col: 'whiteGlass', spacing: 3 }));
   b.at(30, 0, -49.5, -Math.PI / 2, 1, () => P.hall(b, { hw: 2.8, hl: 9, ph: 0.8, wh: 5.6, porch: 1.4, aisle: 0.6, colR: 0.25, roofH: 5, interior: false, sideDoors: false, windows: 5, door: [1.4, 2.8], field: 'roofYellow', border: 'roofOrange', layers: 2, winSpire: false, col: 'whiteGlass', spacing: 3 }));
@@ -150,15 +162,15 @@ export function buildWatPhraKaew(engine) {
   for (let i = 0; i < 8; i++) { const z = -50 + i * 13; if (Math.min(Math.abs(z - zc), Math.abs(z - 23)) > 6) seg(G.x1 + 2.1, z, 0.5, 12); if (Math.min(Math.abs(z - 34), Math.abs(z - 4), Math.abs(z + 24)) > 6) seg(G.x0 - 2.1, z, 0.5, 12); }
   const gate = (x, z, ry, l, r) => b.at(x, 0, z, ry, 1, () => { // faces local +z, into the temple
     b.box(5, 6.4, 6, 'white', 0, 0, 0); K.portal(b, 0, 0.5, 3, 0, 2.4, 4.4, { leaf: 'redwall', spire: false }); b.at(0, 6.4, 0, 0, 1, () => K.thaiRoof(b, { parts: [{ L: 6, W: 3.6, H: 4, y: 0.6 }, { L: 8, W: 3.6, H: 3.3, y: 0 }], layers: 2, scale: 0.7 }));
-    P.yaksha(b, { x: 4.6, z: 5.4, ry: 0, s: 0.86, id: 'wp_yak', ...l }); P.yaksha(b, { x: -4.6, z: 5.4, ry: 0, s: 0.86, id: 'wp_yak', ...r });
+    P.yaksha(b, { x: 4.6, z: 5.4, ry: 0, tall: 6, id: 'wp_yak', ...l }); P.yaksha(b, { x: -4.6, z: 5.4, ry: 0, tall: 6, id: 'wp_yak', ...r });
   });
   const E = -Math.PI / 2, Wd = Math.PI / 2;
   gate(G.x1, zc, E, { skin: '#b5352c', armour: '#2f6b52', crown: 'bamboo' }, { skin: '#2f8a52', armour: '#a83a34', crown: 'bamboo' }); // Suriyaphop / Intarachit
-  gate(G.x1, 23, E, { skin: '#2f8a52', armour: '#7c3f86', crown: 'naga' }, { skin: '#24346e', armour: '#b0803a', crown: 'naga' }); // Mangkonkan / Wirunhok
-  gate(-20, G.z1, Math.PI, { skin: '#7d1f22', armour: '#2d5f7c', crown: 'bamboo', trunk: true }, { skin: '#2f8a52', armour: '#a34a30', crown: 'bamboo', trunk: true }); // Thotsakhirithon / Thotsakhiriwan
-  gate(G.x0, 34, Wd, { skin: '#efece2', armour: '#3c6f94', crown: 'cock', heads: 1 }, { skin: '#6b3f86', armour: '#3d7c5b', heads: 1 }); // Chakkrawat / Atsakanmala
+  gate(G.x1, 23, E, { skin: '#7fb87a', armour: '#7c3f86', crown: 'naga' }, { skin: '#24346e', armour: '#b0803a', crown: 'naga' }); // Mangkonkan / Wirunhok
+  gate(-20, G.z1, Math.PI, { skin: '#7a4a2a', armour: '#2d5f7c', crown: 'bamboo', trunk: true }, { skin: '#1f5c38', armour: '#a34a30', crown: 'bamboo', trunk: true }); // Thotsakhirithon / Thotsakhiriwan
+  gate(G.x0, 34, Wd, { skin: '#efece2', armour: '#3c6f94', crown: 'cock', heads: 1 }, { skin: '#4f2a6b', armour: '#3d7c5b', heads: 1 }); // Chakkrawat / Atsakanmala
   gate(G.x0, 4, Wd, { skin: '#2a7d4a', armour: '#a8332e', heads: 2 }, { skin: '#f0ede4', armour: '#4a7f68', heads: 3 }); // Thotsakan / Sahatsadecha
-  gate(G.x0, -24, Wd, { skin: '#b9a0cf', armour: '#8f3440', crown: 'cock' }, { skin: '#22306a', armour: '#aa7c37', crown: 'cock' }); // Maiyarap / Wirunchambang
+  gate(G.x0, -24, Wd, { skin: '#b9a0cf', armour: '#8f3440', crown: 'cock' }, { skin: '#25402f', armour: '#aa7c37', crown: 'cock' }); // Maiyarap / Wirunchambang
 
   [0, 1, 2, 3, 4, 5, 6, 7].map((i) => 'prang' + i).forEach((m, i) => prang8(b, i === 2 || i === 3 ? 52.5 : 74, [-50, -34, -33, 4, -4, 12, 28, 44][i], m));
   for (const [x, z] of [[47, 10], [47, 36], [44, -44], [-50, 14], [-50, -36], [-50, 26], [44, 42], [-40, 42], [-38, 2], [44, 1.5]]) K.tree(b, x, z, 1.05, 'topiary', 0.65);
