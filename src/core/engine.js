@@ -27,23 +27,23 @@ const GRADE = {
 
 // Contact shade: darkens creases, ledges and the ground under things, worked out from the depth buffer alone.
 class Crevice extends Pass {
-  constructor() {
-    super(); const U = { tDepth: { value: null }, tDiffuse: { value: null }, tAO: { value: null }, P: { value: new THREE.Matrix4() }, I: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, power: { value: 1 } };
+  constructor(light) { // light: half the samples and a 3 x 3 pattern, for phones
+    super(); const N = light ? 8 : 14, M = light ? 3 : 4; this.k = light ? 0.5 : 0.6; const U = { tDepth: { value: null }, tDiffuse: { value: null }, tAO: { value: null }, P: { value: new THREE.Matrix4() }, I: { value: new THREE.Matrix4() }, px: { value: new THREE.Vector2() }, power: { value: 1 } };
     const vs = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', head = 'varying vec2 u; uniform sampler2D tDepth, tDiffuse, tAO; uniform mat4 P, I; uniform vec2 px; uniform float power; vec3 vp(vec2 q){ vec4 p = I * vec4(vec3(q, texture2D(tDepth, q).x) * 2. - 1., 1.); return p.xyz / p.w; }';
     this.u = U; this.rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
     this.ao = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `${head}
       void main(){ vec3 p = vp(u); if (-p.z > 420.) { gl_FragColor = vec4(1.); return; }
         vec3 a = vp(u + vec2(px.x, 0.)) - p, b = p - vp(u - vec2(px.x, 0.)), c = vp(u + vec2(0., px.y)) - p, d = p - vp(u - vec2(0., px.y));
         vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
-        float R = clamp(-p.z * .045, .35, 2.6), rot = .3927 * float((int(gl_FragCoord.x) % 4) * 5 + (int(gl_FragCoord.y) % 4) * 4 + (int(gl_FragCoord.x) % 2) * (int(gl_FragCoord.y) % 2) * 2), s = 0., scr = min(R * P[1][1] / -p.z * .5, .22);
-        for (int i = 0; i < 14; i++) { float t = (float(i) + .5) / 14., g = rot + float(i) * 2.4; vec2 o = vec2(cos(g) * P[0][0] / P[1][1], sin(g)) * scr * t; vec3 v = vp(u + o) - p; float l = dot(v, v); s += max(0., dot(v, n) - .012 * -p.z * .12 - .015) / (l + .02 * R) * smoothstep(R * R * 1.6, 0., l) ; }
-        gl_FragColor = vec4(vec3(clamp(1. - s * R * .21, 0., 1.)), 1.); }` }));
+        float R = clamp(-p.z * .045, .35, 2.6), rot = ${light ? '.2667 * float((int(gl_FragCoord.x) % 3) * 5 + (int(gl_FragCoord.y) % 3) * 3)' : '.3927 * float((int(gl_FragCoord.x) % 4) * 5 + (int(gl_FragCoord.y) % 4) * 4 + (int(gl_FragCoord.x) % 2) * (int(gl_FragCoord.y) % 2) * 2)'}, s = 0., scr = min(R * P[1][1] / -p.z * .5, .22);
+        for (int i = 0; i < ${N}; i++) { float t = (float(i) + .5) / ${N}., g = rot + float(i) * 2.4; vec2 o = vec2(cos(g) * P[0][0] / P[1][1], sin(g)) * scr * t; vec3 v = vp(u + o) - p; float l = dot(v, v); s += max(0., dot(v, n) - .012 * -p.z * .12 - .015) / (l + .02 * R) * smoothstep(R * R * 1.6, 0., l) ; }
+        gl_FragColor = vec4(vec3(clamp(1. - s * R * ${(2.94 / N).toFixed(4)}, 0., 1.)), 1.); }` }));
     this.mix = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `${head}
-      void main(){ float z = vp(u).z, s = 0., w = 0.; for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) { vec2 q = u + (vec2(x, y) - 1.5) * px / .6; // one full turn of the 4 x 4 sampling pattern: nothing of it is left to shimmer
+      void main(){ float z = vp(u).z, s = 0., w = 0.; for (int x = 0; x < ${M}; x++) for (int y = 0; y < ${M}; y++) { vec2 q = u + (vec2(x, y) - ${((M - 1) / 2).toFixed(1)}) * px / ${this.k}; // one full turn of the sampling pattern: nothing of it is left to shimmer
           float k = exp(-abs(vp(q).z - z) / (.02 * -z + .05) * 2.); s += texture2D(tAO, q).r * k; w += k; }
         float a = mix(1., pow(s / w, 1.35), power * smoothstep(420., 160., -z)); vec4 c = texture2D(tDiffuse, u); gl_FragColor = vec4(c.rgb * mix(vec3(a), vec3(1.), .12 * a) * mix(vec3(1.05, .98, .94), vec3(1.), a), c.a); }` }));
   }
-  setSize(w, h) { this.u.px.value.set(1 / w, 1 / h); this.rt.setSize(Math.ceil(w * 0.6), Math.ceil(h * 0.6)); }
+  setSize(w, h) { this.u.px.value.set(1 / w, 1 / h); this.rt.setSize(Math.ceil(w * this.k), Math.ceil(h * this.k)); }
   render(r, write, read) {
     this.u.tDepth.value = this.depth; this.u.tDiffuse.value = read.texture; this.u.tAO.value = this.rt.texture;
     r.setRenderTarget(this.rt); this.ao.render(r); r.setRenderTarget(this.renderToScreen ? null : write); this.mix.render(r);
@@ -65,19 +65,20 @@ export class Engine {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.14, 5200);
     this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true;
-    { const n = Q.lite ? 2048 : 4096; this.sun.shadow.mapSize.set(n, n); } this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
+    { const n = Q.lite ? Math.min(3072, r.capabilities.maxTextureSize) : 4096; this.sun.shadow.mapSize.set(n, n); } this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
     this.sun.shadow.radius = 2.6; this.hemi = new THREE.HemisphereLight('#a9bddc', '#5a4a44', 0); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.lite ? 2 : 4 })); r.debug.checkShaderErrors = import.meta.env.DEV; // asking for errors makes the page wait for every shader
     this.ratio = Math.min(devicePixelRatio, Q.lite ? 1.5 : 1.75);
-    this.comp.addPass(this.view = new RenderPass(this.scene, this.camera)); this.comp.addPass(this.shade = new Crevice()); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.55, 1.3));
+    this.comp.addPass(this.view = new RenderPass(this.scene, this.camera)); this.comp.addPass(this.shade = new Crevice(Q.lite)); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.55, 1.3));
     const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('65504.0', '1.9'); // sun glints on gold glow without washing out the view
     this.comp.addPass(new OutputPass()); this.comp.addPass(this.grade = new ShaderPass(GRADE));
     this.sky = this.makeSky(); this.scene.add(this.sky);
     this.pmrem = new THREE.PMREMGenerator(r);
     this.waterTime = { value: 0 };
-    this.ambient = 1; if (Q.lite) { this.lite = true; this.bloom.enabled = this.shade.enabled = false; }
+    this.ambient = 1; this.lite = Q.lite; this.top = 2; this.effects(Q.lite ? 1 : 2); // phones start with the glow; contact shade joins once the game has proved smooth
     canvas.addEventListener('webglcontextrestored', () => location.reload()); addEventListener('resize', () => this.resize()); this.resize();
   }
+  effects(n) { this.fx = n; this.bloom.enabled = n > 0; this.shade.enabled = n > 1; this.cw = 0; } // 2 glow and contact shade, 1 glow, 0 neither
   resize() {
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(innerWidth, innerHeight, false);
@@ -183,12 +184,19 @@ export class Engine {
     const v = new THREE.Vector4((Math.sign(q.x) + pe[8]) / pe[0], (Math.sign(q.y) + pe[9]) / pe[5], -1, (1 + pe[10]) / pe[14]); q.multiplyScalar(2 / q.dot(v)); pe[2] = q.x; pe[6] = q.y; pe[10] = q.z + 1; pe[14] = q.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     this.river_.visible = false; r.setRenderTarget(M.rt); r.clear(); r.render(this.scene, c); r.setRenderTarget(null); this.river_.visible = true;
   }
+  // Phones: add the contact shade after four smooth seconds, and take effects away one at a time when frames get long. What was taken away stays away.
+  pace(dt) {
+    if (this.busy || document.hidden || !this.world) return; const limit = this.fx > 1 ? 0.03 : 0.042;
+    if (dt > limit) { this.good = 0; this.slow = (this.slow || 0) + dt; } else { this.slow = Math.max(0, (this.slow || 0) - dt); this.good = dt < 0.0195 ? (this.good || 0) + dt : Math.max(0, (this.good || 0) - dt * 2); }
+    if (this.slow > 3) { this.slow = this.good = 0; if (this.fx) { this.top = this.fx - 1; this.effects(this.top); } else if (this.ratio > 0.75) { this.ratio = Math.max(0.75, this.ratio * 0.8); this.resize(); } }
+    else if (this.good > 4 && this.fx < this.top) { this.good = 0; this.effects(this.fx + 1); }
+  }
   update(dt) {
-    if (!this.busy && dt > 0.045 && dt < 0.1) { if ((this.slow = (this.slow || 0) + dt) > 5) { this.slow = 0; if (this.lite) this.ratio = Math.max(0.75, this.ratio * 0.8); else { this.lite = true; this.ratio = 1; this.bloom.enabled = this.shade.enabled = false; } this.resize(); } } else this.slow = Math.max(0, (this.slow || 0) - dt); // weak graphics card: drop the glow, then the extra pixels
+    if (Q.lite) this.pace(dt); else if (!this.busy && dt > 0.045 && dt < 0.1) { if ((this.slow = (this.slow || 0) + dt) > 5) { this.slow = 0; if (this.lite) this.ratio = Math.max(0.75, this.ratio * 0.8); else { this.lite = true; this.ratio = 1; this.effects(0); } this.resize(); } } else this.slow = Math.max(0, (this.slow || 0) - dt); // weak graphics card: drop the glow, then the extra pixels
     this.waterTime.value += dt; this.sky.material.uniforms.time.value += dt; this.scene.environmentIntensity = this.L.env * this.ambient; this.hemi.intensity = this.L.hemi * this.ambient; this.bloom.strength = this.L.bloom * (0.1 + 0.9 * Math.max(0, this.ambient - 0.38) / 0.62); } // indoors the lamps already light the gold
   render(cam = this.camera) {
     const s = this.renderer.getDrawingBufferSize(this.size ||= new THREE.Vector2());
-    if (s.x !== this.cw || s.y !== this.ch) { this.cw = s.x; this.ch = s.y; this.comp.setPixelRatio(1); this.comp.setSize(s.x, s.y); const d = this.comp.renderTarget2; if (!Q.lite) { d.depthTexture?.dispose(); d.dispose(); d.depthTexture = this.shade.depth = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedIntType); } }
+    if (s.x !== this.cw || s.y !== this.ch) { this.cw = s.x; this.ch = s.y; this.comp.setPixelRatio(1); this.comp.setSize(s.x, s.y); const d = this.comp.renderTarget2; if (d.depthTexture || this.fx > 1) { d.depthTexture?.dispose(); d.dispose(); d.depthTexture = this.shade.depth = this.fx > 1 ? new THREE.DepthTexture(s.x, s.y, THREE.UnsignedIntType) : null; } }
     this.shade.u.P.value.copy(cam.projectionMatrix); this.shade.u.I.value.copy(cam.projectionMatrixInverse);
     this.comp.readBuffer = this.comp.renderTarget2; this.comp.writeBuffer = this.comp.renderTarget1; // an odd number of passes would swap the buffers every frame and leave the contact shade reading last frame's depth: flicker
     this.view.camera = cam; this.reflect(cam); this.comp.render(0);

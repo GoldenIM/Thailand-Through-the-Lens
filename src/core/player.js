@@ -32,9 +32,11 @@ export class Player {
   get running() { return this.sprint || !!this.latch; }
   settle() { this.hop = this.hopV = this.want = 0; this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
   // Key presses arrive here directly, so a tap shorter than a frame still counts.
+  // Q, and E while running, jump like Space: keyboards that cannot send Space together with W and Shift usually can send these.
+  jumpKey(code) { return code === 'Space' || (this.mode === 'walk' && !this.raised && (code === 'KeyQ' || (code === 'KeyE' && Math.hypot(this.vel.x, this.vel.z) > 3.4))); }
   press(code) {
     if (this.mode !== 'walk') return;
-    if (code === 'Space') this.want = 0.25; // remembered briefly: pressing just before landing jumps again
+    if (this.jumpKey(code)) this.want = 0.25; // remembered briefly: pressing just before landing jumps again
     if (code === 'KeyW') { const t = performance.now(); this.dash = t - (this.tapW || 0) < 320; this.tapW = t; } // double tap runs until W is released
   }
   // A short tap on Shift switches running on or off: many keyboards cannot send Shift, W and Space together.
@@ -136,7 +138,7 @@ export class Player {
   }
   // The hop lifts the view only; feet keep following the ground, so walls, rails and altars stay out of reach.
   jump(dt, active, run) {
-    if (!active) this.want = 0; else if (this.keys.has('Space')) this.want = Math.max(this.want, 0.05); // hold Space to keep jumping
+    if (!active) this.want = 0; else if (this.keys.has('Space') || this.keys.has('KeyQ')) this.want = Math.max(this.want, 0.05); // hold Space to keep jumping
     if (this.want > 0 && !this.hop && !this.hopV) { this.hopV = run ? LEAP : JUMP; this.want = 0; this.onStep?.(); }
     this.want = Math.max(0, this.want - dt);
     if (!this.hop && !this.hopV) return;
