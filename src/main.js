@@ -30,6 +30,7 @@ ui.innerHTML = `
 const engine = new Engine(canvas), player = new Player(engine.camera), worlds = {};
 const G = { state: 'menu', loc: null, raised: false, grid: true, light: 'day', target: null, scan: null, last: null, names: true, tour: false };
 const drone = droneModel(); engine.scene.add(drone); let spots = [];
+try { player.fpv = localStorage.getItem('ttl-drone-view') === 'fpv'; } catch { /* storage blocked */ }
 const panels = new Panels(ui, { opened() { player.keys.clear(); unlock(); }, closed() { if (G.state === 'play') lock(); else menu(); } });
 const show = (s, on) => $(s).classList.toggle('hide', !on);
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -94,6 +95,7 @@ addEventListener('keydown', (e) => {
   player.keys.add(e.code); if (e.repeat) return;
   const k = { KeyF: () => raise(!G.raised), KeyE: startScan, KeyJ: () => panels.journal('guide'), KeyH: () => panels.help(), KeyG: () => { G.grid = !G.grid; $('#vf .grid').classList.toggle('hide', !G.grid); },
     KeyT: () => { const l = Object.keys(LIGHTS); G.light = l[(l.indexOf(G.light) + 1) % l.length]; engine.setLight(G.light); toast(LIGHTS[G.light].th); },
+    KeyQ: () => { if (player.mode !== 'drone' || G.raised) return; player.fpv = !player.fpv; try { localStorage.setItem('ttl-drone-view', player.fpv ? 'fpv' : 'chase'); } catch { /* storage blocked */ } sfx.soft(); toast(player.fpv ? 'มุมมองจากกล้องโดรน' : 'มุมมองตามหลังโดรน'); },
     KeyR: () => tour(), KeyN: () => { G.names = !G.names; toast(G.names ? 'แสดงป้ายชื่อสถานที่' : 'ซ่อนป้ายชื่อสถานที่'); }, KeyU: () => { const off = $('#hud').classList.toggle('bare'); toast(off ? 'ซ่อนข้อความบนจอ กด U เพื่อแสดงอีกครั้ง' : 'แสดงข้อความบนจอแล้ว'); },
     KeyV: () => { if (G.scan) return; G.tour = false; const r = player.toggleDrone(); if (r === 'indoors') return toast('ใช้โดรนได้เฉพาะพื้นที่กลางแจ้ง'); sfx.drone(r === 'drone' ? 0.035 : 0); sfx.soft(); toast(r === 'drone' ? 'โดรนขึ้นบินแล้ว กด Space ขึ้น กด C ลง' : 'เรียกโดรนกลับแล้ว'); hud(); },
     KeyB: async () => { if (G.last) { G.last.fav = !G.last.fav; await store.write(G.last); toast(G.last.fav ? 'เพิ่มเป็นภาพโปรดแล้ว' : 'นำออกจากภาพโปรดแล้ว'); } },
@@ -199,7 +201,7 @@ function hud() {
   if (!G.loc) return; const s = stats(G.loc), at = player.auto && spots[G.spot]; $('#place').textContent = at ? at.th : LOCATIONS[G.loc].short; $('#spots').classList.toggle('hide', player.mode !== 'drone' || G.raised);
   $('#spots').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.i === 'tour' ? G.tour : !!at && +b.dataset.i === G.spot));
   $('#sub').textContent = at ? at.en : `ค้นพบแล้ว ${s.n}/${s.of} · ${player.mode === 'drone' ? 'โดรน' : 'เดินสำรวจ'}`;
-  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Shift', 'เร็ว'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['F', 'ยกกล้อง'], ['T', 'เวลา'], ['N', 'ป้ายชื่อ'], ['U', 'ซ่อนข้อความ'], ['V', 'เรียกกลับ']] : [['WASD', 'เดิน'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
+  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Shift', 'เร็ว'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['Q', 'สลับมุมมอง'], ['F', 'ยกกล้อง'], ['T', 'เวลา'], ['N', 'ป้ายชื่อ'], ['U', 'ซ่อนข้อความ'], ['V', 'เรียกกลับ']] : [['WASD', 'เดิน'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
   $('#keys').innerHTML = k.map(([a, d]) => `<span><kbd>${a}</kbd>${d}</span>`).join('');
 }
 const clock = new THREE.Timer(); let T = 0, lodT = 0;

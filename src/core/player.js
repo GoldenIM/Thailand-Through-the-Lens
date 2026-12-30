@@ -10,7 +10,7 @@ export class Player {
   constructor(camera) {
     this.camera = camera; this.keys = new Set(); this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = this.pitch = this.roll = 0; this.fov = this.fovTarget = 65; this.mode = 'walk'; this.vy = 0; this.bob = 0; this.eyeY = 0; this.stride = 0;
-    this.sy = this.sp = this.bank = this.lean = this.kick = this.chase = 0; this.auto = null; // smoothed drone view, banking and chase distance
+    this.sy = this.sp = this.bank = this.lean = this.kick = this.chase = 0; this.auto = null; this.fpv = false; // fpv: look through the drone's own lens; smoothed drone view, banking and chase distance
   }
   setWorld(b) {
     this.world = b; this.bvh = new MeshBVH(b.collider);
@@ -89,11 +89,11 @@ export class Player {
     const turn = dt > 0 ? wrap(this.sy - old) / dt : 0, v = this.vel.length(), ahead = -this.vel.x * Math.sin(this.sy) - this.vel.z * Math.cos(this.sy);
     const lim = THREE.MathUtils.clamp, want = lim(turn * (0.12 + Math.min(1, v / 20) * 0.5) - side * Math.min(1, v / 10) * 0.42, -0.75, 0.75);
     this.bank = damp(this.bank, want, 3.2, dt); this.lean = damp(this.lean, lim(ahead / 32, -1, 1) * -0.42, 3, dt);
-    this.kick = damp(this.kick, this.raised || this.auto ? 0 : Math.max(0, v - 12) * 0.55, 2.5, dt); this.chase = damp(this.chase, this.raised || this.auto ? 0 : 1, this.raised ? 9 : 2.6, dt);
+    this.kick = damp(this.kick, this.raised || this.auto ? 0 : Math.max(0, v - 12) * 0.55, 2.5, dt); this.chase = damp(this.chase, this.raised || this.fpv ? 0 : 1, this.raised ? 9 : 4, dt);
     const roll = this.raised ? this.roll : this.bank * 0.55; cam.rotation.set(this.sp, this.sy, roll, 'YXZ');
     cam.position.copy(this.pos); this.trail = 0;
     if (this.chase > 0.01) { // stay behind the drone, but never inside a wall
-      const d = _t.set(0, 1.05, 4.6).multiplyScalar(this.chase).applyEuler(cam.rotation), l = d.length(); d.divideScalar(l);
+      const d = _t.set(0, this.auto ? 1.5 : 1.05, 4.6).multiplyScalar(this.chase).applyEuler(cam.rotation), l = d.length(); d.divideScalar(l);
       _ray.origin.copy(this.pos); _ray.direction.copy(d); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide), m = h ? Math.min(l, Math.max(0, h.distance - 0.3)) : l; cam.position.addScaledVector(d, m); this.trail = m;
       cam.position.y = Math.max(0.35, cam.position.y);
     }
