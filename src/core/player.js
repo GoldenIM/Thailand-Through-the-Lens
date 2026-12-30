@@ -35,6 +35,12 @@ export class Player {
     return this.mode;
   }
   flyTo(spot) { const f = new Flight(this.bvh, this.world, spot, this.pos); if (f.ok) this.auto = f; return f.ok; }
+  // Appear in the air at the edge of a new scene, already heading for its first landmark.
+  arrive(at, spot) {
+    this.walkPos = this.pos.clone(); this.walkYaw = this.yaw; this.mode = 'drone'; this.pos.copy(at);
+    if (!this.flyTo(spot)) return false;
+    this.auto.rolling = true; [this.yaw, this.pitch] = this.auto.heading(at); this.settle(); return true;
+  }
   interiorAt(p) { return this.world.interiors.find((i) => i.box.containsPoint(p)); }
   ground(x, y, z) {
     _ray.origin.set(x, y, z); _ray.direction.set(0, -1, 0);
@@ -68,7 +74,7 @@ export class Player {
     this.fov = damp(this.fov, this.fovTarget, 10, dt);
     if (this.mode === 'walk') this.walk(dt, wish, (fast ? 6.2 : 3) * slow); else {
       const lift = (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0);
-      if (this.auto && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
+      if (this.auto && !this.auto.locked && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
       if (this.auto) { if (active) this.glide(dt); } else {
         if (!this.raised && f) { wish.x *= Math.cos(this.sp); wish.z *= Math.cos(this.sp); wish.y = f * Math.sin(this.sp); } // fly where you look, swoop and climb
         this.fly(dt, wish, (fast ? 32 : 13) * slow, lift);

@@ -42,7 +42,10 @@ export class Flight {
     return true;
   }
   planArc(from) {
-    this.from = from.clone(); this.to = this.at(this.a); const dist = this.from.distanceTo(this.to), p = new THREE.Vector3();
+    this.to = this.at(this.a); return this.planPath(from);
+  }
+  planPath(from) {
+    this.from = from.clone(); const dist = this.from.distanceTo(this.to), p = new THREE.Vector3();
     this.dur = THREE.MathUtils.clamp(dist / 17, 3.2, 10);
     for (const k of [1, 0.35]) for (let lift = Math.min(10, dist * 0.1); lift < 100; lift += 5) {
       this.k = k; this.lift = lift; let good = true;
@@ -54,9 +57,22 @@ export class Flight {
   arc(t, out) { out.lerpVectors(this.from, this.to, t); out.y += this.lift * Math.pow(Math.max(0, Math.sin(Math.PI * t)), this.k); return out; }
   step(dt, pos) {
     this.t += dt;
-    if (this.phase === 'go') { this.arc(smooth(Math.min(1, this.t / this.dur)), pos); if (this.t >= this.dur) { this.phase = 'orbit'; this.t = 0; } }
+    if (this.phase === 'go') { const u = Math.min(1, this.t / this.dur); this.arc(this.rolling ? 1 - Math.pow(1 - u, 2.6) : smooth(u), pos); if (this.t >= this.dur) { this.phase = 'orbit'; this.t = 0; } }
     else { this.held += dt; this.w += (Math.min(0.16, 5 / this.R) - this.w) * (1 - Math.exp(-0.9 * dt)); if (this.swing) { const S = this.swing; S.ph += this.w * dt * 1.2 / S.half; this.a = S.mid + S.half * Math.sin(S.ph); } else this.a += this.w * dt; this.at(this.a, pos); }
   }
   heading(pos) { const x = this.aim.x - pos.x, y = this.aim.y - pos.y, z = this.aim.z - pos.z; return [Math.atan2(-x, -z), Math.atan2(y, Math.hypot(x, z))]; }
+}
+// Leaving one temple for another: a climb-out toward the edge of the scene that ends at full speed.
+export class Departure extends Flight {
+  constructor(bvh, world, from, to) { super(bvh, world, null, from); this.locked = true; this.to = to; this.ok = this.planPath(from); this.dur = Math.max(3.6, this.from.distanceTo(to) / 34); }
+  planOrbit() { return false; }
+  step(dt, pos) { this.t += dt; const u = Math.min(1, this.t / this.dur); this.arc(Math.pow(u, 1.8), pos); this.done = u >= 1; }
+  heading() { const x = this.to.x - this.from.x, z = this.to.z - this.from.z; return [Math.atan2(-x, -z), -0.05]; }
+}
+// Where a flight crosses the edge of a scene when heading along the map direction (dx, dz).
+export function gateway(world, dx, dz) {
+  const B = world.bounds.fly, c = world.shadowCenter, l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l, m = 6;
+  const t = Math.min(x > 0 ? (B[1] - m - c.x) / x : x < 0 ? (B[0] + m - c.x) / x : 1e9, z > 0 ? (B[3] - m - c.z) / z : z < 0 ? (B[2] + m - c.z) / z : 1e9);
+  return new THREE.Vector3(c.x + x * t, Math.min(66, B[4] - 12), c.z + z * t);
 }
 export { wrap };

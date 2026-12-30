@@ -13,9 +13,10 @@ export const SOURCES = {
   sacAngkor: ['ศูนย์มานุษยวิทยาสิรินธร: ปราสาทนครวัดจำลอง', 'https://seaarts.sac.or.th/artwork/335?lang=en'],
   sacMural: ['ศูนย์มานุษยวิทยาสิรินธร: จิตรกรรมฝาผนังเรื่องรามเกียรติ์', 'https://seaarts.sac.or.th/artwork/337?lang=en'],
 };
+// map = metres east and south of Wat Arun; it sets the direction drones leave and arrive.
 export const LOCATIONS = {
-  arun: { th: 'วัดอรุณราชวรารามราชวรมหาวิหาร', short: 'วัดอรุณ', en: 'Wat Arun, Temple of Dawn', note: 'พระปรางค์ประดับกระเบื้องริมฝั่งตะวันตกของแม่น้ำเจ้าพระยา' },
-  kaew: { th: 'วัดพระศรีรัตนศาสดาราม', short: 'วัดพระแก้ว', en: 'Wat Phra Kaew, Temple of the Emerald Buddha', note: 'พระอารามหลวงในพระบรมมหาราชวัง ที่ประดิษฐานพระแก้วมรกต' },
+  arun: { map: [0, 0], th: 'วัดอรุณราชวรารามราชวรมหาวิหาร', short: 'วัดอรุณ', en: 'Wat Arun, Temple of Dawn', note: 'พระปรางค์ประดับกระเบื้องริมฝั่งตะวันตกของแม่น้ำเจ้าพระยา' },
+  kaew: { map: [410, -880], th: 'วัดพระศรีรัตนศาสดาราม', short: 'วัดพระแก้ว', en: 'Wat Phra Kaew, Temple of the Emerald Buddha', note: 'พระอารามหลวงในพระบรมมหาราชวัง ที่ประดิษฐานพระแก้วมรกต' },
 };
 
 const D = (id, loc, th, en, types, history, meaning, details, src, extra = {}) => ({ id, loc, th, en, types, history, meaning, details, src, reviewed: false, ...extra });

@@ -16,6 +16,8 @@ kbd { font: 600 13px/1 'Sarabun'; display: inline-block; min-width: 24px; text-a
 #load { position: absolute; inset: 0; background: var(--teal); color: var(--cream); display: grid; place-content: center; text-align: center; gap: 14px; pointer-events: auto; z-index: 20; transition: opacity .6s; }
 #load .bar { width: 260px; height: 4px; background: rgba(255,255,255,.18); border-radius: 2px; margin: auto; overflow: hidden; } #load .bar i { display: block; height: 100%; width: 0; background: #e8b85a; transition: width .25s; }
 
+#veil { position: absolute; inset: 0; display: grid; place-content: center; opacity: 0; transition: opacity .9s ease; color: var(--ink); font-size: 26px; z-index: 5; } #veil.on { opacity: 1; } #veil.dark { color: var(--cream); }
+
 /* title */
 #menu { position: absolute; inset: 0; pointer-events: auto; color: var(--cream); background: linear-gradient(90deg, rgba(12,34,37,.9) 0, rgba(12,34,37,.72) 34%, rgba(12,34,37,0) 66%); display: flex; align-items: center; overflow: auto; }
 #menu .col { width: min(520px, 92vw); padding: 32px 0 32px clamp(24px, 6vw, 88px); margin: auto 0; }
@@ -73,3 +75,5 @@ kbd { font: 600 13px/1 'Sarabun'; display: inline-block; min-width: 24px; text-a
 .help { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px; } .help h3 { font-size: 20px; margin-bottom: 8px; } .help div p { display: flex; gap: 12px; align-items: baseline; padding: 4px 0; } .help kbd { background: var(--teal); color: var(--cream); flex: none; }
 @media (max-width: 780px) { .info, .study { grid-template-columns: 1fr; } .study { overflow: auto; } .study .stage { height: 46vh; } .panel { padding: 0; } .sheet { height: 100%; border-radius: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+#hud .foot::before { content: ''; position: absolute; inset: -50px -24px -22px; background: linear-gradient(transparent, rgba(10,26,28,.62)); z-index: -1; } #hud .foot:has(#spots.hide)::before { display: none; }
+#spots button { opacity: 1; }
