@@ -29,7 +29,11 @@ kbd { font: 600 13px/1 'Sarabun'; display: inline-block; min-width: 24px; text-a
 /* hud */
 #hud { position: absolute; inset: 0; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.65); }
 #hud .tl { position: absolute; left: 24px; top: 20px; } #hud .tl .disp { font-size: 20px; } #hud .tl small { font-size: 14px; opacity: .92; }
-#hud .keys { position: absolute; left: 24px; bottom: 22px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; max-width: 74vw; } #hud .keys kbd { text-shadow: none; margin-right: 5px; }
+#hud .foot { position: absolute; left: 24px; right: 24px; bottom: 22px; display: grid; gap: 12px; }
+#spots { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 15px; } #spots button { pointer-events: auto; padding: 2px 0; opacity: .82; text-shadow: inherit; border-bottom: 2px solid transparent; } #spots button:hover, #spots .on { opacity: 1; } #spots .on { border-color: #ffcf6b; font-weight: 600; } #spots kbd { text-shadow: none; margin-right: 6px; }
+#labels div { position: absolute; left: 0; top: 0; transition: opacity .25s; will-change: transform; } #labels b { position: absolute; left: 7px; top: -13px; font-size: 14px; font-weight: 600; white-space: nowrap; } #labels i { position: absolute; left: 0; top: -9px; width: 1px; background: rgba(255,255,255,.75); padding-bottom: 9px; box-sizing: content-box; }
+#hud.bare :is(.tl, .foot, #labels) { visibility: hidden; }
+#hud .keys { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; max-width: 74vw; } #hud .keys kbd { text-shadow: none; margin-right: 5px; }
 #vf { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 200vmax rgba(8,14,15,.62); }
 #vf .c { position: absolute; width: 34px; height: 34px; border: 2.5px solid #fff; } #vf .c:nth-child(1) { left: 12px; top: 12px; border-right: 0; border-bottom: 0; } #vf .c:nth-child(2) { right: 12px; top: 12px; border-left: 0; border-bottom: 0; } #vf .c:nth-child(3) { left: 12px; bottom: 12px; border-right: 0; border-top: 0; } #vf .c:nth-child(4) { right: 12px; bottom: 12px; border-left: 0; border-top: 0; }
 #vf .grid { position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.5) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.5) 0 calc(66.66% + .5px), transparent 0), linear-gradient(transparent calc(33.33% - .5px), rgba(255,255,255,.5) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.5) 0 calc(66.66% + .5px), transparent 0); }

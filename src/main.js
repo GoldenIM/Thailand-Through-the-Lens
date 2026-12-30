@@ -10,6 +10,8 @@ import { Panels, stats } from './ui/panels.js';
 import { LOCATIONS, byId } from './data/discoveries.js';
 import { buildWatArun } from './world/watArun.js';
 import { buildWatPhraKaew } from './world/watPhraKaew.js';
+import { droneModel } from './world/drone.js';
+import { flightSpots } from './core/flight.js';
 
 const BUILD = { arun: buildWatArun, kaew: buildWatPhraKaew }, PHOTO = [1620, 1080], ASPECT = 1.5;
 const $ = (s) => document.querySelector(s), ui = $('#ui'), canvas = $('#view');
@@ -17,15 +19,17 @@ ui.innerHTML = `
 <div id="hud" class="hide">
   <div id="vf" class="hide"><b class="c"></b><b class="c"></b><b class="c"></b><b class="c"></b><div class="grid"></div><div class="hor"></div><div class="edu hide">เขตงดถ่ายภาพ ใช้ Educational Scan</div><div class="read"><span id="focal"></span><span id="tilt"></span><span id="alt"></span></div></div>
   <div id="target" class="hide"><div class="prog"></div><div class="lab"></div></div>
+  <div id="labels"></div>
   <div class="tl"><div class="disp" id="place"></div><small id="sub"></small></div>
-  <div class="keys" id="keys"></div><div id="print"></div><div id="flash"></div>
+  <div class="foot"><div id="spots"></div><div class="keys" id="keys"></div></div><div id="print"></div><div id="flash"></div>
 </div>
 <div id="pause" class="hide"><h2>หยุดพัก</h2><button class="btn" data-g="go">เล่นต่อ</button><button class="btn quiet" data-g="journal">สมุดบันทึก</button><button class="btn quiet" data-g="help">วิธีเล่น</button><button class="btn quiet" data-g="menu">เปลี่ยนสถานที่</button></div>
 <div id="menu" class="hide"></div><div id="toast" role="status"></div>
 <div id="load"><div class="disp" style="font-size:26px"></div><div class="bar"><i></i></div></div>`;
 
 const engine = new Engine(canvas), player = new Player(engine.camera), worlds = {};
-const G = { state: 'menu', loc: null, raised: false, grid: true, light: 'day', target: null, scan: null, last: null };
+const G = { state: 'menu', loc: null, raised: false, grid: true, light: 'day', target: null, scan: null, last: null, names: true, tour: false };
+const drone = droneModel(); engine.scene.add(drone); let spots = [];
 const panels = new Panels(ui, { opened() { player.keys.clear(); unlock(); }, closed() { if (G.state === 'play') lock(); else menu(); } });
 const show = (s, on) => $(s).classList.toggle('hide', !on);
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -53,7 +57,7 @@ function menu() {
 }
 async function enter(loc) {
   initAudio(); show('#menu', false); await loadWorld(loc);
-  player.setWorld(engine.world); G.state = 'play'; panels.loc = loc; show('#hud', true); $('#place').textContent = LOCATIONS[loc].short; hud(); lock();
+  player.setWorld(engine.world); G.state = 'play'; panels.loc = loc; show('#hud', true); setSpots(); hud(); lock();
 }
 
 /* ---------- input ---------- */
@@ -90,12 +94,43 @@ addEventListener('keydown', (e) => {
   player.keys.add(e.code); if (e.repeat) return;
   const k = { KeyF: () => raise(!G.raised), KeyE: startScan, KeyJ: () => panels.journal('guide'), KeyH: () => panels.help(), KeyG: () => { G.grid = !G.grid; $('#vf .grid').classList.toggle('hide', !G.grid); },
     KeyT: () => { const l = Object.keys(LIGHTS); G.light = l[(l.indexOf(G.light) + 1) % l.length]; engine.setLight(G.light); toast(LIGHTS[G.light].th); },
-    KeyV: () => { if (G.scan) return; const r = player.toggleDrone(); if (r === 'indoors') return toast('ใช้โดรนได้เฉพาะพื้นที่กลางแจ้ง'); sfx.drone(r === 'drone' ? 0.035 : 0); sfx.soft(); toast(r === 'drone' ? 'โดรนขึ้นบินแล้ว กด Space ขึ้น กด C ลง' : 'เรียกโดรนกลับแล้ว'); hud(); },
+    KeyR: () => tour(), KeyN: () => { G.names = !G.names; toast(G.names ? 'แสดงป้ายชื่อสถานที่' : 'ซ่อนป้ายชื่อสถานที่'); }, KeyU: () => { const off = $('#hud').classList.toggle('bare'); toast(off ? 'ซ่อนข้อความบนจอ กด U เพื่อแสดงอีกครั้ง' : 'แสดงข้อความบนจอแล้ว'); },
+    KeyV: () => { if (G.scan) return; G.tour = false; const r = player.toggleDrone(); if (r === 'indoors') return toast('ใช้โดรนได้เฉพาะพื้นที่กลางแจ้ง'); sfx.drone(r === 'drone' ? 0.035 : 0); sfx.soft(); toast(r === 'drone' ? 'โดรนขึ้นบินแล้ว กด Space ขึ้น กด C ลง' : 'เรียกโดรนกลับแล้ว'); hud(); },
     KeyB: async () => { if (G.last) { G.last.fav = !G.last.fav; await store.write(G.last); toast(G.last.fav ? 'เพิ่มเป็นภาพโปรดแล้ว' : 'นำออกจากภาพโปรดแล้ว'); } },
     Delete: async () => { if (G.last) { const id = G.last.id; G.last = null; await store.remove(id); $('#print').classList.remove('on'); toast('ลบภาพล่าสุดแล้ว'); } } }[e.code];
+  if (/^Digit[1-9]$/.test(e.code)) { G.tour = false; flyTo(+e.code[5] - 1); }
   k?.();
 });
 player.onStep = () => sfx.step(); let warned = 0; player.onBlocked = () => { if (performance.now() - warned > 4000) { warned = performance.now(); toast('โดรนเข้าภายในอาคารไม่ได้'); } };
+
+/* ---------- drone fly-overs ---------- */
+function setSpots() {
+  spots = flightSpots(engine.world, G.loc); G.tour = false;
+  $('#spots').innerHTML = spots.map((s, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${s.th}</button>`).join('') + '<button data-i="tour"><kbd>R</kbd>บินชมรอบวัด</button>';
+  $('#spots').querySelectorAll('button').forEach((b) => (b.onclick = () => { b.blur(); if (b.dataset.i === 'tour') tour(); else { G.tour = false; flyTo(+b.dataset.i); } }));
+  $('#labels').innerHTML = spots.map((s) => `<div><b>${s.th}</b><i></i></div>`).join('');
+}
+function flyTo(i) {
+  const s = spots[i]; if (!s || G.scan) return false;
+  if (player.mode === 'walk') { if (player.toggleDrone() === 'indoors') { toast('ใช้โดรนได้เฉพาะพื้นที่กลางแจ้ง'); return false; } sfx.drone(0.035); }
+  if (!player.flyTo(s)) { toast(`ตรงนี้ไม่มีทางบินโล่งไป${s.th} ลองบินสูงขึ้นก่อน`); hud(); return false; }
+  G.spot = i; sfx.soft(); hud(); return true;
+}
+function tour() { if (G.tour) { G.tour = false; toast('หยุดบินชมรอบวัด โดรนยังวนอยู่ที่เดิม'); return hud(); } if (flyTo(0)) { G.tour = true; toast('บินชมรอบวัด กดปุ่มบินเพื่อควบคุมเอง'); hud(); } }
+let wasAuto = null; const lv = new THREE.Vector3();
+function flightTick(dt, on) {
+  if (player.auto !== wasAuto) { wasAuto = player.auto; if (!wasAuto) G.tour = false; hud(); }
+  if (on && G.tour && player.auto?.held > 11 && !G.raised) for (let k = 1; k <= spots.length; k++) if (flyTo((G.spot + k) % spots.length)) break;
+  drone.visible = player.mode === 'drone' && !G.raised && player.trail > 0.7;
+  if (drone.visible) { drone.position.copy(player.pos); drone.rotation.set(0, player.sy, 0); drone.userData.body.rotation.set(player.lean, 0, player.bank * 1.25, 'YXZ'); drone.userData.spin(dt); }
+  const show = player.mode === 'drone' && !G.raised && G.names, box = $('#labels'); box.classList.toggle('hide', !show); if (!show) return;
+  const w = innerWidth, h = innerHeight, used = [];
+  [...box.children].map((e, i) => { lv.copy(spots[i].top); const d = lv.distanceTo(engine.camera.position); lv.project(engine.camera); return { e, i, d, x: (lv.x * 0.5 + 0.5) * w, y: (0.5 - lv.y * 0.5) * h, z: lv.z }; }).sort((a, b) => a.d - b.d).forEach((q) => {
+    const vis = q.z < 1 && q.x > 60 && q.x < w - 60 && q.y > 120 && q.y < h - 150 && q.d > 16; let len = 34; // stack names that would overlap
+    if (vis) { while (len < 160 && used.some(([x, y]) => Math.abs(x - q.x) < 150 && Math.abs(y - (q.y - len)) < 26)) len += 13; used.push([q.x, q.y - len]); }
+    q.e.style.opacity = vis ? 1 : 0; if (vis) { q.e.style.transform = `translate(${q.x.toFixed(1)}px, ${(q.y - len).toFixed(1)}px)`; q.e.lastChild.style.height = len - 13 + 'px'; }
+  });
+}
 
 /* ---------- camera ---------- */
 function frame() { // viewfinder rectangle as NDC half-extents
@@ -161,27 +196,30 @@ function updateTarget(dt) {
 
 /* ---------- hud & loop ---------- */
 function hud() {
-  if (!G.loc) return; const s = stats(G.loc); $('#sub').textContent = `ค้นพบแล้ว ${s.n}/${s.of} · ${player.mode === 'drone' ? 'โดรน' : 'เดินสำรวจ'}`;
-  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['F', 'ยกกล้อง'], ['V', 'เรียกกลับ'], ['J', 'สมุดบันทึก']] : [['WASD', 'เดิน'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
+  if (!G.loc) return; const s = stats(G.loc), at = player.auto && spots[G.spot]; $('#place').textContent = at ? at.th : LOCATIONS[G.loc].short; $('#spots').classList.toggle('hide', player.mode !== 'drone' || G.raised);
+  $('#spots').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.i === 'tour' ? G.tour : !!at && +b.dataset.i === G.spot));
+  $('#sub').textContent = at ? at.en : `ค้นพบแล้ว ${s.n}/${s.of} · ${player.mode === 'drone' ? 'โดรน' : 'เดินสำรวจ'}`;
+  const k = G.raised ? [['คลิก', 'ถ่ายภาพ'], ['E', 'สแกน'], ['ล้อเมาส์', 'ซูม'], ['Z X', 'เอียง'], ['G', 'ตาราง'], ['F', 'ลดกล้อง']] : player.mode === 'drone' ? [['WASD', 'บิน'], ['Shift', 'เร็ว'], ['Space', 'ขึ้น'], ['C', 'ลง'], ['F', 'ยกกล้อง'], ['T', 'เวลา'], ['N', 'ป้ายชื่อ'], ['U', 'ซ่อนข้อความ'], ['V', 'เรียกกลับ']] : [['WASD', 'เดิน'], ['F', 'ยกกล้อง'], ['V', 'โดรน'], ['T', 'เวลา'], ['J', 'สมุดบันทึก'], ['H', 'วิธีเล่น']];
   $('#keys').innerHTML = k.map(([a, d]) => `<span><kbd>${a}</kbd>${d}</span>`).join('');
 }
-const clock = new THREE.Timer(); let T = 0;
+const clock = new THREE.Timer(); let T = 0, lodT = 0;
 function tick(now) {
   clock.update(now); const dt = Math.min(clock.getDelta(), 0.1); T += dt;
   if (!engine.world || !$('#load').classList.contains('hide') && $('#load').style.opacity !== '0') return;
   for (const f of engine.world.ticks) f(dt, T);
-  if (G.state === 'menu') { // slow aerial pass behind the title
+  if (G.state === 'menu') { drone.visible = false; // slow aerial pass behind the title
     const a = T * 0.03 + (G.loc === 'arun' ? 1.0 : 0.6), c = engine.camera, R = G.loc === 'arun' ? 92 : 84; engine.ambient = 1;
     c.position.set(Math.sin(a) * R, 38, Math.cos(a) * R - 6); c.fov = 48; c.lookAt(-Math.cos(a) * 22, 20, Math.sin(a) * 22 - 6); c.updateProjectionMatrix(); c.updateMatrixWorld();
   } else {
     const on = playing(); if (G.raised && on) { const z = player.keys.has('KeyZ'), x = player.keys.has('KeyX'); if (z && x) player.roll = 0; else player.roll = THREE.MathUtils.clamp(player.roll + ((z ? 1 : 0) - (x ? 1 : 0)) * dt * 0.6, -0.8, 0.8); }
-    player.update(dt, on); const inside = !!player.interiorAt(engine.camera.position); engine.ambient += ((inside ? 0.38 : 1) - engine.ambient) * Math.min(1, dt * 2.5);
+    player.update(dt, on); flightTick(dt, on); const inside = !!player.interiorAt(engine.camera.position); engine.ambient += ((inside ? 0.38 : 1) - engine.ambient) * Math.min(1, dt * 2.5);
     if (G.raised) {
       const f = frame(), v = $('#vf'); v.style.width = f.px + 'px'; v.style.height = f.py + 'px'; $('#focal').textContent = focal(frameFov()) + ' มม.'; const d = Math.round(-THREE.MathUtils.radToDeg(player.roll)); $('#tilt').textContent = `เอียง ${d}°`; $('#vf .hor').style.opacity = d ? 0.75 : 0; $('#vf .hor').style.transform = `rotate(${THREE.MathUtils.radToDeg(player.roll)}deg)`;
       $('#alt').textContent = player.mode === 'drone' ? `สูง ${Math.round(player.pos.y)} ม.` : ''; $('#vf .edu').classList.toggle('hide', !edu());
     }
     if (on) updateTarget(dt);
   }
+  if ((lodT += dt) > 0.2) { lodT = 0; engine.world.updateLods(engine.camera.position); }
   engine.update(dt); if (!panels.open || G.state === 'menu') engine.render();
 }
 

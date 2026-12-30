@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { Flight, wrap } from './flight.js';
 
 const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32;
 const _t = new THREE.Vector3(), _c = new THREE.Vector3(), _seg = new THREE.Line3(), _box = new THREE.Box3(), _ray = new THREE.Ray(), _m = new THREE.Vector3();
@@ -9,13 +10,16 @@ export class Player {
   constructor(camera) {
     this.camera = camera; this.keys = new Set(); this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = this.pitch = this.roll = 0; this.fov = this.fovTarget = 65; this.mode = 'walk'; this.vy = 0; this.bob = 0; this.eyeY = 0; this.stride = 0;
+    this.sy = this.sp = this.bank = this.lean = this.kick = this.chase = 0; this.auto = null; // smoothed drone view, banking and chase distance
   }
   setWorld(b) {
     this.world = b; this.bvh = new MeshBVH(b.collider);
     this.pos.set(...b.spawn.pos); this.yaw = b.spawn.yaw; this.pitch = b.spawn.pitch || 0; this.roll = 0; this.vel.set(0, 0, 0); this.vy = 0;
-    this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null;
+    this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null; this.auto = null; this.settle();
   }
+  settle() { this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
   look(dx, dy) {
+    if (this.auto && Math.abs(dx) + Math.abs(dy) > 3) this.auto.free = true; // keep gliding, let the player look around
     const k = 0.0021 * Math.min(1, this.fov / 65);
     this.yaw -= dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k, -1.54, 1.54);
   }
@@ -23,13 +27,14 @@ export class Player {
     if (this.mode === 'walk') {
       if (this.interiorAt(this.pos)) return 'indoors';
       this.walkPos = this.pos.clone(); this.walkYaw = this.yaw; this.mode = 'drone';
-      this.pos.y = this.eyeY; this.vel.set(0, 5, 0);
+      this.pos.y = this.eyeY; this.vel.set(0, 6, 0); this.settle();
     } else { // recall: the photographer never left their spot
-      this.mode = 'walk'; this.pos.copy(this.walkPos); this.yaw = this.walkYaw; this.pitch = 0; this.vy = 0; this.eyeY = this.pos.y + EYE; this.vel.set(0, 0, 0);
+      this.mode = 'walk'; this.pos.copy(this.walkPos); this.yaw = this.walkYaw; this.pitch = 0; this.vy = 0; this.eyeY = this.pos.y + EYE; this.vel.set(0, 0, 0); this.auto = null; this.settle();
     }
     this.roll = 0;
     return this.mode;
   }
+  flyTo(spot) { const f = new Flight(this.bvh, this.world, spot, this.pos); if (f.ok) this.auto = f; return f.ok; }
   interiorAt(p) { return this.world.interiors.find((i) => i.box.containsPoint(p)); }
   ground(x, y, z) {
     _ray.origin.set(x, y, z); _ray.direction.set(0, -1, 0);
@@ -58,13 +63,41 @@ export class Player {
     const K = (...c) => active && c.some((x) => this.keys.has(x));
     const f = (K('KeyW', 'ArrowUp') ? 1 : 0) - (K('KeyS', 'ArrowDown') ? 1 : 0), s = (K('KeyD', 'ArrowRight') ? 1 : 0) - (K('KeyA', 'ArrowLeft') ? 1 : 0);
     const fast = K('ShiftLeft', 'ShiftRight');
-    const dir = _m.set(s, 0, -f); if (dir.lengthSq() > 1) dir.normalize(); dir.applyAxisAngle(UP, this.yaw);
+    const dir = _m.set(s, 0, -f); if (dir.lengthSq() > 1) dir.normalize(); dir.applyAxisAngle(UP, this.mode === 'drone' ? this.sy : this.yaw);
     const wish = dir.clone(), slow = this.raised ? 0.45 : 1;
     this.fov = damp(this.fov, this.fovTarget, 10, dt);
-    if (this.mode === 'walk') this.walk(dt, wish, (fast ? 6.2 : 3) * slow); else this.fly(dt, wish, (fast ? 24 : 10) * slow, (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0));
+    if (this.mode === 'walk') this.walk(dt, wish, (fast ? 6.2 : 3) * slow); else {
+      const lift = (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0);
+      if (this.auto && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
+      if (this.auto) { if (active) this.glide(dt); } else {
+        if (!this.raised && f) { wish.x *= Math.cos(this.sp); wish.z *= Math.cos(this.sp); wish.y = f * Math.sin(this.sp); } // fly where you look, swoop and climb
+        this.fly(dt, wish, (fast ? 32 : 13) * slow, lift);
+      }
+      return this.droneView(dt, s);
+    }
     const cam = this.camera, moving = Math.hypot(this.vel.x, this.vel.z);
     cam.position.set(this.pos.x, this.mode === 'walk' ? this.eyeY + (this.raised ? 0 : Math.sin(this.bob) * 0.025 * Math.min(1, moving / 3)) : this.pos.y, this.pos.z);
     cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ'); cam.fov = this.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  }
+  glide(dt) {
+    const old = this.pos.clone(), A = this.auto; A.step(dt, this.pos); if (dt > 0) this.vel.copy(this.pos).sub(old).divideScalar(dt);
+    if (!A.free) { const [y, p] = A.heading(this.pos), k = 1 - Math.exp(-Math.min(2.6, (A.phase === 'go' ? A.t : 9) * 1.1) * dt); this.yaw += wrap(y - this.yaw) * k; this.pitch += (p - this.pitch) * k; }
+  }
+  // Weighty camera: smoothed heading, banking into turns, a trailing view of the drone, wider lens at speed.
+  droneView(dt, side) {
+    const cam = this.camera, k = this.raised ? 16 : this.auto ? 9 : 5, old = this.sy; this.sy += wrap(this.yaw - this.sy) * (1 - Math.exp(-k * dt)); this.sp = damp(this.sp, this.pitch, k, dt);
+    const turn = dt > 0 ? wrap(this.sy - old) / dt : 0, v = this.vel.length(), ahead = -this.vel.x * Math.sin(this.sy) - this.vel.z * Math.cos(this.sy);
+    const lim = THREE.MathUtils.clamp, want = lim(turn * (0.12 + Math.min(1, v / 20) * 0.5) - side * Math.min(1, v / 10) * 0.42, -0.75, 0.75);
+    this.bank = damp(this.bank, want, 3.2, dt); this.lean = damp(this.lean, lim(ahead / 32, -1, 1) * -0.42, 3, dt);
+    this.kick = damp(this.kick, this.raised || this.auto ? 0 : Math.max(0, v - 12) * 0.55, 2.5, dt); this.chase = damp(this.chase, this.raised || this.auto ? 0 : 1, this.raised ? 9 : 2.6, dt);
+    const roll = this.raised ? this.roll : this.bank * 0.55; cam.rotation.set(this.sp, this.sy, roll, 'YXZ');
+    cam.position.copy(this.pos); this.trail = 0;
+    if (this.chase > 0.01) { // stay behind the drone, but never inside a wall
+      const d = _t.set(0, 1.05, 4.6).multiplyScalar(this.chase).applyEuler(cam.rotation), l = d.length(); d.divideScalar(l);
+      _ray.origin.copy(this.pos); _ray.direction.copy(d); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide), m = h ? Math.min(l, Math.max(0, h.distance - 0.3)) : l; cam.position.addScaledVector(d, m); this.trail = m;
+      cam.position.y = Math.max(0.35, cam.position.y);
+    }
+    cam.fov = this.fov + this.kick; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   walk(dt, wish, speed) {
     this.vel.x = damp(this.vel.x, wish.x * speed, 11, dt); this.vel.z = damp(this.vel.z, wish.z * speed, 11, dt);
@@ -85,7 +118,8 @@ export class Player {
     if (this.stride > 1.35) { this.stride = 0; this.onStep?.(); }
   }
   fly(dt, wish, speed, lift) {
-    this.vel.x = damp(this.vel.x, wish.x * speed, 3.2, dt); this.vel.z = damp(this.vel.z, wish.z * speed, 3.2, dt); this.vel.y = damp(this.vel.y, lift * speed * 0.6, 3.6, dt);
+    const g = this.raised ? 3.2 : wish.lengthSq() ? 1.7 : 1.15; // long, soft coast when the stick is released
+    this.vel.x = damp(this.vel.x, wish.x * speed, g, dt); this.vel.z = damp(this.vel.z, wish.z * speed, g, dt); this.vel.y = damp(this.vel.y, (lift * 0.6 + wish.y) * speed, g + 0.6, dt);
     const steps = Math.ceil(this.vel.length() * dt / 0.3) || 1, p = this.pos, B = this.world.bounds.fly, R = 0.6;
     for (let i = 0; i < steps; i++) {
       p.addScaledVector(this.vel, dt / steps);

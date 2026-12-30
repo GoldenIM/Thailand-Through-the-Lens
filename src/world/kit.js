@@ -1,3 +1,4 @@
+import { litAtNight } from '../core/night.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
@@ -38,8 +39,9 @@ export function materials() {
   };
   ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { const m = mats['prang' + i] = mats.porcelainFine.clone(); m.color.set(c); });
   mats.leaf = leafMaterial();
-  mats.city = std(T.windows(), 1, { roughness: 0.9 });
-  for (const [k, m] of Object.entries(mats)) m.name = k;
+  mats.city = std(T.windows(), 1, { roughness: 0.9 }); mats.land = std(null, 1, { color: '#7d8173', roughness: 1 });
+  const ground = ['paving', 'grass', 'marble', 'marbleFloor'];
+  for (const [k, m] of Object.entries(mats)) { m.name = k; litAtNight(m, k === 'city' || k === 'land' ? k : k === 'leaf' || k === 'bark' ? 'leaf' : ground.includes(k) ? 'ground' : m.metalness > 0.6 ? 'metal' : 'temple'); }
   return mats;
 }
 
@@ -179,7 +181,15 @@ export class Builder {
     obj.castShadow = obj.receiveShadow = shadow; this.group.add(obj); return obj;
   }
 
+  updateLods(cam) {
+    for (const L of this.lods) {
+      const near = L.items.map((i) => i.p.distanceTo(cam) < i.d), sig = near.map(Number).join(''); if (sig === L.sig) continue; L.sig = sig;
+      let a = 0, b = 0; L.items.forEach((i, k) => (near[k] ? L.m.setMatrixAt(a++, i.x) : L.far.setMatrixAt(b++, i.x)));
+      L.m.count = a; L.far.count = b; L.m.visible = a > 0; L.far.visible = b > 0; L.m.instanceMatrix.needsUpdate = L.far.instanceMatrix.needsUpdate = true;
+    }
+  }
   finish() {
+    this.lods = [];
     for (const [k, list] of Object.entries(this.buckets)) {
       const g = mergeGeometries(list);
       const m = new THREE.Mesh(g, this.m[k]);
@@ -189,11 +199,36 @@ export class Builder {
       const m = new THREE.InstancedMesh(e.geo, this.m[e.mat], e.list.length);
       e.list.forEach((x, i) => m.setMatrixAt(i, x));
       m.castShadow = e.shadow; m.receiveShadow = true; m.name = k; m.computeBoundingSphere(); this.group.add(m);
+      const tris = (e.geo.index ? e.geo.index.count : e.geo.attributes.position.count) / 3;
+      if (tris > 1500 && e.mat !== 'leaf') { // detailed statues get a light version for the distance
+        const far = new THREE.InstancedMesh(coarse(e.geo, tris > 9000 ? 26 : 15), this.m[e.mat], e.list.length); far.castShadow = e.shadow; far.receiveShadow = true; far.name = k + 'Far'; this.group.add(far);
+        e.geo.computeBoundingSphere(); const r = e.geo.boundingSphere.radius, v = new THREE.Vector3();
+        this.lods.push({ m, far, items: e.list.map((x) => ({ x, p: new THREE.Vector3().setFromMatrixPosition(x), d: r * v.setFromMatrixScale(x).x * 13 })), sig: '' });
+        for (const q of [m, far]) q.boundingSphere = m.boundingSphere.clone();
+      }
     }
+    this.updateLods(new THREE.Vector3(...this.spawn.pos));
     this.collider = mergeVertices(mergeGeometries(this.solid));
     this.buckets = this.inst = this.solid = null;
     return this;
   }
+}
+
+// Vertex-clustering decimation: snap to a grid, average each cell, drop collapsed triangles.
+const coarseCache = new Map();
+function coarse(geo, n) {
+  if (coarseCache.has(geo)) return coarseCache.get(geo);
+  geo.computeBoundingBox(); const box = geo.boundingBox, s = box.getSize(new THREE.Vector3()), q = Math.max(s.x, s.y, s.z) / n, P = geo.attributes.position, C = geo.attributes.color, U = geo.attributes.uv;
+  const cells = new Map(), id = new Uint32Array(P.count), acc = [];
+  for (let i = 0; i < P.count; i++) {
+    const key = Math.floor((P.getX(i) - box.min.x) / q) + Math.floor((P.getY(i) - box.min.y) / q) * 512 + Math.floor((P.getZ(i) - box.min.z) / q) * 262144;
+    let c = cells.get(key); if (c === undefined) { c = acc.length; cells.set(key, c); acc.push([0, 0, 0, 0, 0, 0, 0, 0, 0]); }
+    const a = acc[c]; id[i] = c; a[0]++; a[1] += P.getX(i); a[2] += P.getY(i); a[3] += P.getZ(i); if (C) { a[4] += C.getX(i); a[5] += C.getY(i); a[6] += C.getZ(i); } if (U) { a[7] += U.getX(i); a[8] += U.getY(i); }
+  }
+  const idx = [], T = geo.index ? geo.index.count : P.count, at = (i) => id[geo.index ? geo.index.getX(i) : i], seen = new Set();
+  for (let i = 0; i < T; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); }
+  const g = new THREE.BufferGeometry(), put = (name, o, w) => g.setAttribute(name, new THREE.Float32BufferAttribute(acc.flatMap((a) => Array.from({ length: w }, (_, j) => a[o + j] / a[0])), w));
+  put('position', 1, 3); if (C) put('color', 4, 3); if (U) put('uv', 7, 2); g.setIndex(idx); g.computeVertexNormals(); coarseCache.set(geo, g); return g;
 }
 
 /* ------------------------------ roof parts ------------------------------ */

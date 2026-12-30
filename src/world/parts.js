@@ -121,7 +121,18 @@ export function sala(b, x, z, ry, { field = 'roofBlue', border = 'roofOrange', L
 }
 
 export function city(b, spots, seed = 5) {
+  lowRise(b, spots, seed);
   let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), shades = 3;
   for (const [x0, x1, z0, z1, n, h0, h1] of spots) for (let i = 0; i < n; i++) { const h = h0 + Math.pow(r(), 3) * (h1 - h0); const w = 8 + r() * 14, k = i % shades; b.instance('city' + k, g, 'city', { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0), y: -1, s: [w, h, 8 + r() * 14], shadow: false }); }
+}
+
+// Streets of shophouses between the towers, sitting on one big ground plane whose roads light up after dark.
+function lowRise(b, spots, seed) {
+  let s = seed + 40; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  for (const [x0, x1, z0, z1] of spots) {
+    b.box(x1 - x0 + 60, 0.4, z1 - z0 + 60, 'land', (x0 + x1) / 2, -1.45, (z0 + z1) / 2, { collide: false });
+    const n = Math.min(620, (x1 - x0) * (z1 - z0) / 330);
+    for (let i = 0; i < n; i++) { const x = Math.round((x0 + r() * (x1 - x0)) / 24) * 24 + 12 + (r() - 0.5) * 7, z = z0 + r() * (z1 - z0); if (Math.abs(((z % 72) + 72) % 72 - 36) > 30) continue; b.instance('house', g, 'city', { x, z, y: -1.1, s: [9 + r() * 5, 5 + r() * 9, 8 + r() * 12], shadow: false }); }
+  }
 }
