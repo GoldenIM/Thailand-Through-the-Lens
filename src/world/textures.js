@@ -84,7 +84,7 @@ export function porcelain(seed = 1, base = '#e9e2d0') {
   g.fillStyle = base; g.fillRect(0, 0, S, S);
   b.fillStyle = '#777'; b.fillRect(0, 0, S, S);
   speckle(g, S, S, r, 9000, 0.05);
-  const petals = ['#4d8f6a', '#c4677a', '#3f6fa8', '#d9a441', '#7fb3a6', '#a34a3c', '#5b7f3a'];
+  const petals = ['#5f8f76', '#b87a80', '#5c7ba0', '#c9a05a', '#8bb0a5', '#a2685a', '#6f8558'];
   const cell = S / 4;
   for (let i = 0; i < 4; i++) {
     // alternating bands: large rosettes, then small tesserae
@@ -130,7 +130,7 @@ export function glassMosaic(glass, gold = '#e2b04a', seed = 3) {
     for (const [ctx, f] of [[g, col.getStyle()], [b, `hsl(0,0%,${20 + r() * 25}%)`]]) {
       ctx.fillStyle = f;
       ctx.beginPath();
-      ctx.moveTo(x, y - q * 0.42); ctx.lineTo(x + q * 0.42, y); ctx.lineTo(x, y + q * 0.42); ctx.lineTo(x - q * 0.42, y);
+      ctx.moveTo(x, y - q * 0.47); ctx.lineTo(x + q * 0.47, y); ctx.lineTo(x, y + q * 0.47); ctx.lineTo(x - q * 0.47, y);
       ctx.fill();
     }
     flower(g, b, x, y, q * 0.2, 4, '#f6d98a', '#fff3cf');
@@ -142,7 +142,7 @@ export function glassMosaic(glass, gold = '#e2b04a', seed = 3) {
 export function goldRelief(seed = 5) {
   const S = 512, r = rng(seed);
   const [c, g] = canvas(S), [bc, b] = canvas(S);
-  g.fillStyle = '#e6b450'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#f0b24a'; g.fillRect(0, 0, S, S);
   b.fillStyle = '#555'; b.fillRect(0, 0, S, S);
   speckle(g, S, S, r, 5000, 0.08);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
@@ -192,8 +192,8 @@ export function roofTiles(color, seed = 7) {
 export function paving(base, joint, cells = 4, seed = 9) {
   const S = 1024, q = S / cells, r = rng(seed);
   const [c, g] = canvas(S), [bc, b] = canvas(S);
-  g.fillStyle = joint; g.fillRect(0, 0, S, S);
-  b.fillStyle = '#333'; b.fillRect(0, 0, S, S);
+  g.fillStyle = joint; g.fillRect(0, 0, S, S); // joints
+  b.fillStyle = '#777'; b.fillRect(0, 0, S, S);
   const col = new THREE.Color();
   for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
     col.set(base).offsetHSL(0, 0, (r() - 0.5) * 0.06);
@@ -308,8 +308,8 @@ export function muralPanel(seed, w = 1024, h = 512) {
     for (let x = 0; x <= w; x += 16) g.lineTo(x, y0 - Math.abs(Math.sin(x * 0.011 * (l + 1) + seed + l)) * 52 - r() * 6);
     g.lineTo(w, h); g.fill();
   }
-  paintPalace(g, w * (0.16 + r() * 0.1), h * 0.66, 1.25, r);
-  if (seed % 3) paintPalace(g, w * (0.76 + r() * 0.1), h * 0.62, 1, r);
+  paintPalace(g, w * (0.12 + r() * 0.36), h * (0.6 + r() * 0.08), 1 + r() * 0.5, r);
+  if (seed % 3) paintPalace(g, w * (0.62 + r() * 0.28), h * 0.62, 0.7 + r() * 0.5, r);
   for (let i = 0; i < 12; i++) { // trees
     const x = r() * w, y = h * (0.55 + r() * 0.2), s = 12 + r() * 14;
     g.strokeStyle = '#3c2717'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y - s * 2); g.stroke();
@@ -335,4 +335,11 @@ export function muralPanel(seed, w = 1024, h = 512) {
   g.strokeStyle = '#6d1f18'; g.lineWidth = 4; g.strokeRect(12, 12, w - 24, h - 24);
   speckle(g, w, h, r, 7000, 0.08);
   return toTexture(c, { repeat: false });
+}
+
+export function windows() {
+  const S = 128, [c, g] = canvas(S), r = rng(31);
+  g.fillStyle = '#c3c7ca'; g.fillRect(0, 0, S, S);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { g.fillStyle = `hsl(208,14%,${52 + r() * 16}%)`; g.fillRect(x * 16 + 3, y * 8 + 2, 10, 4); }
+  return { map: toTexture(c) };
 }

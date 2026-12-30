@@ -15,7 +15,6 @@ const BUILD = { arun: buildWatArun, kaew: buildWatPhraKaew }, PHOTO = [1620, 108
 const $ = (s) => document.querySelector(s), ui = $('#ui'), canvas = $('#view');
 ui.innerHTML = `
 <div id="hud" class="hide">
-  <div id="dot"></div>
   <div id="vf" class="hide"><b class="c"></b><b class="c"></b><b class="c"></b><b class="c"></b><div class="grid"></div><div class="hor"></div><div class="edu hide">เขตงดถ่ายภาพ ใช้ Educational Scan</div><div class="read"><span id="focal"></span><span id="tilt"></span><span id="alt"></span></div></div>
   <div id="target" class="hide"><div class="prog"></div><div class="lab"></div></div>
   <div class="tl"><div class="disp" id="place"></div><small id="sub"></small></div>
@@ -38,7 +37,7 @@ async function loadWorld(loc) {
   const L = $('#load'), bar = (p) => (L.querySelector('i').style.width = p + '%');
   L.style.opacity = 1; L.classList.remove('hide'); L.querySelector('.disp').textContent = `กำลังเตรียม${LOCATIONS[loc].short}`; bar(12); await wait(60);
   const b = (worlds[loc] ||= BUILD[loc](engine)); bar(70); await wait();
-  engine.setWorld(b); G.loc = loc; player.setWorld(b); G.light = loc === 'arun' ? 'golden' : 'day'; engine.setLight(G.light); bar(88); await wait();
+  engine.setWorld(b); G.loc = loc; player.setWorld(b); G.light = loc === 'arun' ? 'dawn' : 'day'; engine.setLight(G.light); bar(88); await wait();
   engine.update(0); engine.render(); bar(100); await wait(80);
   L.style.opacity = 0; setTimeout(() => L.classList.add('hide'), 600);
 }
@@ -104,7 +103,7 @@ function frame() { // viewfinder rectangle as NDC half-extents
 }
 function raise(on) {
   if (G.raised === on) return; G.raised = player.raised = on; player.fovTarget = on ? 50 : 65; if (!on) { player.roll = 0; G.scan = null; }
-  show('#vf', on); show('#dot', !on); if (!on) show('#target', false); hud(); if (G.state === 'play') sfx.soft();
+  show('#vf', on); G.hint = 0; show('#target', false); $('#target').classList.remove('scan'); hud(); if (G.state === 'play') sfx.soft();
 }
 const edu = () => player.world && player.interiorAt(player.camera.position)?.edu;
 const focal = (fov) => Math.round(12 / Math.tan(THREE.MathUtils.degToRad(fov / 2)) / 1);
@@ -132,7 +131,13 @@ async function shoot() {
 }
 
 /* ---------- scanning ---------- */
-function startScan() { if (!G.raised) return toast('กด F เพื่อยกกล้องก่อนสแกน'); if (G.target?.state === 'ready' && !G.scan) { G.scan = { id: G.target.id, t: 0, tick: 0 }; $('#target').classList.add('scan'); } }
+// Nothing is detected or drawn until the player presses E.
+function startScan() {
+  if (!G.raised) return toast('กด F เพื่อยกกล้องก่อนสแกน'); if (G.scan || busy) return;
+  const t = (G.target = findTarget(engine.camera, player.world, player.bvh, frame()));
+  if (!t) { G.hint = 0; return toast('ไม่พบสิ่งที่สแกนได้ในกรอบ ลองเล็งใหม่หรือเข้าใกล้ขึ้น'); }
+  if (t.state === 'ready') { G.scan = { id: t.id, t: 0, tick: 0 }; $('#target').classList.add('scan'); } else G.hint = 2.5;
+}
 async function finishScan(id) {
   G.scan = null; busy = true; const isEdu = !!(edu() || byId[id].edu), fresh = !store.isFound(id), old = store.cover(id);
   const p = await capture({ edu: isEdu }); if (!p.subjects.includes(id)) { p.subjects.push(id); p.types = [...new Set([...p.types, ...byId[id].types])]; await store.write(p); }
@@ -141,7 +146,7 @@ async function finishScan(id) {
 }
 let probe = 0;
 function updateTarget(dt) {
-  const el = $('#target'); if (!G.raised) return show('#target', false);
+  const el = $('#target'); G.hint = Math.max(0, (G.hint || 0) - dt); if (!G.raised || (!G.scan && !G.hint)) return show('#target', false);
   if ((probe += dt) > 0.09) { probe = 0; G.target = findTarget(engine.camera, player.world, player.bvh, frame()); }
   const t = G.target; if (!t) { G.scan = null; el.classList.remove('scan'); return show('#target', false); }
   const f = frame(), cl = (v, m) => Math.max(-m * 0.97, Math.min(m * 0.97, v)), X = (v) => (cl(v, f.w) * 0.5 + 0.5) * innerWidth, Y = (v) => (0.5 - cl(v, f.h) * 0.5) * innerHeight;
@@ -172,7 +177,7 @@ function tick(now) {
     const on = playing(); if (G.raised && on) { const z = player.keys.has('KeyZ'), x = player.keys.has('KeyX'); if (z && x) player.roll = 0; else player.roll = THREE.MathUtils.clamp(player.roll + ((z ? 1 : 0) - (x ? 1 : 0)) * dt * 0.6, -0.8, 0.8); }
     player.update(dt, on); const inside = !!player.interiorAt(engine.camera.position); engine.ambient += ((inside ? 0.38 : 1) - engine.ambient) * Math.min(1, dt * 2.5);
     if (G.raised) {
-      const f = frame(), v = $('#vf'); v.style.width = f.px + 'px'; v.style.height = f.py + 'px'; $('#focal').textContent = focal(frameFov()) + ' มม.'; const d = Math.round(-THREE.MathUtils.radToDeg(player.roll)); $('#tilt').textContent = `เอียง ${d}°`; $('#vf .hor').style.transform = `rotate(${THREE.MathUtils.radToDeg(player.roll)}deg)`;
+      const f = frame(), v = $('#vf'); v.style.width = f.px + 'px'; v.style.height = f.py + 'px'; $('#focal').textContent = focal(frameFov()) + ' มม.'; const d = Math.round(-THREE.MathUtils.radToDeg(player.roll)); $('#tilt').textContent = `เอียง ${d}°`; $('#vf .hor').style.opacity = d ? 0.75 : 0; $('#vf .hor').style.transform = `rotate(${THREE.MathUtils.radToDeg(player.roll)}deg)`;
       $('#alt').textContent = player.mode === 'drone' ? `สูง ${Math.round(player.pos.y)} ม.` : ''; $('#vf .edu').classList.toggle('hide', !edu());
     }
     if (on) updateTarget(dt);

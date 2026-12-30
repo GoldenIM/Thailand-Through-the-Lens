@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
+import { celestial, tint } from './sculpt.js';
 
 const V3 = THREE.Vector3;
 
@@ -19,15 +20,15 @@ export function materials() {
   const gold = T.goldRelief(), roof = (c) => std(T.roofTiles(c), 2.4, { roughness: 0.32, side: THREE.DoubleSide, envMapIntensity: 0.8 });
   const glass = (c) => std(T.glassMosaic(c), 1.6, { roughness: 0.25, metalness: 0.35 });
   mats = {
-    porcelain: std(T.porcelain(1), 5, { roughness: 0.42 }),
-    porcelainFine: std(T.porcelain(4, '#efe9da'), 2.4, { roughness: 0.38 }),
-    porcelainDark: std(T.porcelain(8, '#b9b59c'), 4, { roughness: 0.45 }),
-    white: std(T.plaster('#efe9dc'), 4), cream: std(T.plaster('#ddd1b6'), 4), stone: std(T.plaster('#8d8b84'), 2), darkstone: std(T.plaster('#6d7468'), 2),
+    porcelain: std(T.porcelain(1), 2.8, { roughness: 0.42 }),
+    porcelainFine: std(T.porcelain(4, '#efe9da'), 1.7, { roughness: 0.38 }),
+    porcelainDark: std(T.porcelain(8, '#bdb9a4'), 2.6, { roughness: 0.45 }),
+    white: std(T.plaster('#efe9dc'), 4), ivory: std(T.plaster('#e9e5db'), 4, { roughness: 0.45 }), cream: std(T.plaster('#ddd1b6'), 4), stone: std(T.plaster('#8d8b84'), 2), darkstone: std(T.plaster('#6d7468'), 2),
     greenGranite: std(T.plaster('#5f7466'), 2, { roughness: 0.6 }), redwall: std(T.plaster('#7d2119'), 4, { roughness: 0.6 }),
     marble: std(T.paving('#d9d6cd', '#a7a398', 8), 8, { roughness: 0.4 }), paving: std(T.paving('#b9ae9b', '#877d6d', 8, 4), 9, { roughness: 0.85 }),
     marbleFloor: std(T.paving('#c9c2b4', '#5d564c', 4, 6), 4, { roughness: 0.18 }), grass: std(T.grass(), 5, { roughness: 1 }),
     gold: std(gold, 2, { roughness: 0.3, metalness: 0.88 }), goldFine: std({ map: gold.map.clone(), normalMap: gold.normalMap.clone() }, 0.8, { roughness: 0.3, metalness: 0.85 }),
-    goldTile: std(T.glassMosaic('#e0a93c', '#f0c661', 9), 1.2, { roughness: 0.24, metalness: 0.9 }), goldPlain: std(null, 1, { color: '#dba63f', roughness: 0.28, metalness: 0.92 }),
+    goldTile: std(T.glassMosaic('#efab3a', '#f6c55c', 9), 1.2, { roughness: 0.24, metalness: 0.9 }), goldPlain: std(null, 1, { color: '#e8a63c', roughness: 0.28, metalness: 0.92 }),
     greenGlass: glass('#1f6d4c'), blueGlass: glass('#1d3f86'), redGlass: glass('#8d1f24'), whiteGlass: glass('#cfd8d2'), blueTile: std(T.glassMosaic('#4a7fae', '#e9e4d2', 12), 2, { roughness: 0.3 }),
     roofOrange: roof('#b9501f'), roofGreen: roof('#1f5c3f'), roofBlue: roof('#27467f'), roofYellow: roof('#d09a2c'), roofRed: roof('#96301e'),
     wood: std(null, 1, { color: '#54160f', roughness: 0.5 }), black: std(null, 1, { color: '#17130f', roughness: 0.35 }), ceiling: std(T.ceilingStars(), 3, { roughness: 0.6 }),
@@ -35,7 +36,9 @@ export function materials() {
     painted: std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), gilded: std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
     bark: std(null, 1, { color: '#5b4632', roughness: 1 }), khmer: std(T.plaster('#a39d8c'), 1.5, { roughness: 0.95 }),
   };
+  ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { const m = mats['prang' + i] = mats.porcelainFine.clone(); m.color.set(c); });
   mats.leaf = leafMaterial();
+  mats.city = std(T.windows(), 1, { roughness: 0.9 });
   for (const [k, m] of Object.entries(mats)) m.name = k;
   return mats;
 }
@@ -268,12 +271,13 @@ export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen',
         const g = new THREE.ShapeGeometry(s);
         b.add(g, pediment, { z: e * (L / 2 - 0.5 * scale), ry: e > 0 ? 0 : Math.PI, collide: true });
         b.box(hw[0] * 2, 0.35 * scale, 0.5 * scale, trim, 0, hw[1] - 0.3 * scale, e * (L / 2 - 0.55 * scale), { collide: false });
-        b.lathe([[0.02, 0], [0.55, 0.12], [0.62, 0.2], [0.3, 0.32], [0, 0.35]], 'goldPlain', { x: 0, y: y + H * 0.36, z: e * (L / 2 - 0.5 * scale), rx: e * Math.PI / 2, s: scale * Math.min(1.6, H / 4), seg: 14, collide: false });
+        b.instance('pedfig', pedFig(), 'gilded', { x: 0, y: hw[1] + H * 0.06, z: e * (L / 2 - 0.42 * scale), ry: e > 0 ? 0 : Math.PI, s: H * 0.44 });
       }
     }
   }
 }
-let _teeth;
+let _teeth, _ped;
+const pedFig = () => (_ped ||= tint(celestial('kinnari', 26), ['#f0c050', '#dc9a34', '#f8d880']));
 const teethGeo = () => (_teeth ||= new THREE.ConeGeometry(0.11, 0.5, 4, 1).toNonIndexed());
 
 // Square column with redented corners, lotus capital.

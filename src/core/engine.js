@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { waterNormal } from '../world/textures.js';
 
 export const LIGHTS = {
-  dawn: { th: 'รุ่งอรุณ', el: 9, az: 78, sun: '#ffc08a', power: 3.0, zen: '#5b7fb4', hor: '#f6c9a4', env: 0.75, fog: '#d9bfae', fd: 0.0016, exp: 0.95 },
-  day: { th: 'กลางวัน', el: 52, az: 140, sun: '#fff3df', power: 3.6, zen: '#3f7ac2', hor: '#c9dfee', env: 0.72, fog: '#c4d8e6', fd: 0.0010, exp: 0.86 },
-  golden: { th: 'แสงทองยามเย็น', el: 16, az: 246, sun: '#ffb060', power: 3.9, zen: '#4e6fa6', hor: '#f8c98a', env: 0.75, fog: '#dcbd98', fd: 0.0014, exp: 0.95 },
+  dawn: { th: 'รุ่งอรุณ', el: 9, az: 78, sun: '#ffc08a', power: 3.0, zen: '#5b7fb4', hor: '#f6c9a4', env: 0.75, fog: '#d9bfae', fd: 0.0024, exp: 0.95 },
+  day: { th: 'กลางวัน', el: 52, az: 140, sun: '#fff3df', power: 3.6, zen: '#4a80bd', hor: '#c9dfee', env: 0.72, fog: '#c4d8e6', fd: 0.0020, exp: 0.86 },
+  golden: { th: 'แสงทองยามเย็น', el: 16, az: 246, sun: '#ffb060', power: 3.9, zen: '#4e6fa6', hor: '#f8c98a', env: 0.75, fog: '#dcbd98', fd: 0.0022, exp: 0.95 },
 };
 
 export class Engine {
@@ -41,7 +41,7 @@ export class Engine {
           vec3 c=mix(hor,zen,pow(y,.48)); c+=sun*(pow(s,9.)*.22+pow(s,180.)*.7);
           if(v.y>.015){ vec2 q=v.xz/(v.y+.12)*1.5+time*.004; float k=smoothstep(.48,.82,fbm(q)); float lit=fbm(q+sunDir.xz*.25);
             vec3 cl=mix(hor*1.05+sun*.16, mix(zen,hor,.55), smoothstep(.35,.8,lit)); c=mix(c,cl,k*smoothstep(.015,.2,v.y)*.8); }
-          c+=sun*smoothstep(.99965,.99985,s)*14.; c=mix(c,hor*.55,smoothstep(0.,-.25,v.y));
+          c+=sun*smoothstep(.99965,.99985,s)*14.; c=mix(c,vec3(.62,.52,.40)*(.35+.65*hor),smoothstep(0.,-.22,v.y));
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

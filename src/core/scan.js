@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const ray = new THREE.Raycaster(), v = new THREE.Vector3(), c2 = new THREE.Vector2();
 // Object-ID raycasting: probe the frame centre, check distance, line of sight and framing.
-const PROBES = [[0, 0], [0.14, 0], [-0.14, 0], [0, 0.16], [0, -0.16]];
+const PROBES = [[0, 0], [0.14, 0], [-0.14, 0], [0, 0.16], [0, -0.16], [0, 0.36], [0, -0.36], [0.33, 0], [-0.33, 0], [0.28, 0.3], [-0.28, 0.3], [0.28, -0.3], [-0.28, -0.3]];
 
 export function screenRect(box, cam) {
   let x0 = 9, x1 = -9, y0 = 9, y1 = -9, front = 0; const p = box.geometry.attributes.position;
@@ -30,7 +30,7 @@ export function findTarget(cam, world, bvh, frame) {
       if (!h || inside) continue;
       if (h.distance > m.userData.max * 1.8 || !visible(h, bvh, m)) continue;
       const near = h.distance <= m.userData.max;
-      const score = (near ? 0 : 1e9) + m.userData.volume + (px || py ? m.userData.volume * 0.5 : 0);
+      const score = (near ? 0 : 1e9) + m.userData.volume + Math.hypot(px, py) * 1e6;
       if (!best || score < best.score) best = { id: m.userData.objectId, mesh: m, distance: h.distance, near, score, edu: m.userData.edu };
     }
   }

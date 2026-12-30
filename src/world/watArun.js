@@ -37,14 +37,14 @@ function tower(b, r, H, tiers) { // prang body with jackfruit-leaf antefixes on 
 }
 
 function centralPrang(b) {
-  b.box(64, 0.9, 64, 'marble', 0, 0, 0);
+  b.box(66, 0.9, 66, 'marble', 0, 0, 0);
   for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => {
-    K.stairs(b, 0, 0, 33.6, 0, 5, 0.9, 1.6, 'marble');
-    for (const s of [1, -1]) K.balustrade(b, s * 2.8, 31.7, s * 31.7, 31.7, 0.9, 'white');
+    K.stairs(b, 0, 0, 34.6, 0, 5, 0.9, 1.6, 'marble');
+    for (const s of [1, -1]) K.balustrade(b, s * 2.8, 32.7, s * 32.7, 32.7, 0.9, 'white');
     K.stairs(b, 0, 0.9, 22.6, 0, 2.6, 4.8, 4.5, 'porcelainFine', 'porcelainFine');
     K.stairs(b, 0, 5.7, 16.6, 0, 2.2, 5.3, 3.7, 'porcelainFine', 'porcelainFine');
     b.box(1.9, 5.2, 1.4, 'porcelainFine', 0, 11, 9.9); // closed upper stair
-    for (const s of [1, -1]) { P.stoneMan(b, s * 3.4, 0.9, 23.6, 0, 1.7); P.stoneMan(b, s * 3.4, 0.9, 30, 0, 1.6); }
+    for (const s of [1, -1]) { P.stoneMan(b, s * 4.4, 0.9, 20.6, 0, 1.7); P.stoneMan(b, s * 4.8, 0.9, 30, 0, 1.6); }
   });
   terrace(b, 18, 0.9, 5.7, 'yak', 2); parapet(b, 17.7, 5.7, 1.7);
   terrace(b, 12.6, 5.7, 11, 'yak', 1.8); parapet(b, 12.3, 11, 1.5);
@@ -80,7 +80,7 @@ function satellite(b, x, z) {
   });
 }
 function mondop(b, k) {
-  b.at(0, 0, 0, k * Math.PI / 2, 1, () => b.at(0, 0.9, 26.8, 0, 1, () => {
+  b.at(0, 0, 0, k * Math.PI / 2, 1, () => b.at(0, 0.9, 28, 0, 1, () => {
     b.prism(R2, [...K.moulding(2.5, 0, 1.5, 0.25), [2.1, 1.5], [2.1, 2.6], [2.5, 2.8], [2.5, 3.1]], 'porcelain');
     P.bearers(b, 'yak', 2.25, 1.5, 1.15, 1.9, 0, 0.95);
     for (const s of [1, -1]) for (const t of [1, -1]) b.prism(R2, [[0.5, 3.1], [0.42, 3.5], [0.4, 6.4], [0.55, 6.8]], 'porcelainFine', { x: s * 1.6, z: t * 1.6 });
@@ -161,7 +161,7 @@ export function buildWatArun(engine) {
     b.at(0, 1.5, -8.4, 0, 1, () => {
       b.prism(R2, [...K.moulding(3, 0, 1.2, 0.3), ...K.moulding(2.4, 1.2, 0.9, 0.25), ...K.moulding(1.9, 2.1, 0.7, 0.2)], 'gold'); P.goldBuddha(b, 'maravijaya', 0, 2.8, 0, 0, 2.7);
       for (const s of [1, -1]) { P.goldFigure(b, 'deva', s * 2.3, 1.2, 1.7, 0, 1.6); b.box(1.2, 0.8, 0.8, 'redwall', s * 4.4, 0, 1.6); b.lathe([[0.2, 0.8], [0.32, 1.1], [0.14, 1.5], [0.02, 2.2]], 'goldPlain', { x: s * 4.4, z: 1.6, seg: 12, collide: false }); }
-      b.box(3.6, 0.9, 1.1, 'marble', 0, 0, 3.7);
+      b.box(2.6, 0.7, 0.8, 'redwall', 0, 0, 3.7);
       b.scan('wa_buddha', 0, 4.4, 0, 3, 3.4, 2.4, { max: 24 });
       b.light(0, 5.2, 5.5, '#ffd9a0', 60, 22);
     });
@@ -176,12 +176,12 @@ export function buildWatArun(engine) {
   P.yaksha(b, { x: 28, z: cz + 5.4, ry: Math.PI / 2, skin: '#f2efe6', armour: '#cdbf9f', cloth: '#5c7fa3', crown: 'royal', heads: 3, id: 'wa_yak' }); // Sahatsadecha
   P.yaksha(b, { x: 28, z: cz - 5.4, ry: Math.PI / 2, skin: '#2c7a4c', armour: '#4b8a63', cloth: '#a03d2e', crown: 'royal', heads: 2, id: 'wa_yak' }); // Thotsakan
   for (const [x, z] of [[X0 + 7, Z0 + 7], [X0 + 7, Z1 - 7], [X1 - 7, Z0 + 7], [X1 - 7, Z1 - 7]]) { b.prism(OCT, [[1.3, 0], [1.3, 0.8], [1, 1]], 'stone', { x, z }); for (let i = 0; i < 6; i++) b.prism(OCT, [[0.85 - i * 0.08, 0], [0.8 - i * 0.08, 0.8], [1.15 - i * 0.09, 0.9], [0.7 - i * 0.08, 1.15]], 'stone', { x, z, y: 1 + i * 1.12 }); }
-  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, x = cx + Math.cos(a) * 25, z = cz + Math.sin(a) * 16.4; b.prism(R2, [...K.moulding(0.8, 0, 1, 0.12), [0.65, 1], [0.6, 2], [0.8, 2.2]], 'marble', { x, z }); b.prism(R2, K.mondopSpire(0.8, 2.4, 4), 'porcelain', { x, z, y: 2.2 }); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, x = cx + Math.cos(a) * 25, z = cz + Math.sin(a) * 16.4; b.prism(R2, [...K.moulding(0.8, 0, 1, 0.12), [0.65, 1], [0.6, 2], [0.8, 2.2]], 'ivory', { x, z }); b.prism(R2, K.mondopSpire(0.8, 2.4, 4), 'porcelain', { x, z, y: 2.2 }); }
   for (let i = 0; i < 9; i++) for (const s of [1, -1]) { P.stoneMan(b, cx - 26 + i * 6.5, 0, cz + s * 19.2, s > 0 ? Math.PI : 0, 1.6); }
 
   // planting
   for (const z of [-54, -50, 40, 45]) for (const x of [38, 28, 14, -4, -22]) K.tree(b, x + (z % 7), z, 0.9 + ((x * z) % 5 + 5) % 5 * 0.07);
-  for (const [x, z] of [[50, 6.5], [50, -6.5], [38, 6], [38, -6], [35.5, 14], [35.5, -14], [24, cz + 12], [24, cz - 12], [-4, -67], [-24, -67], [-4, -109], [-24, -109]]) K.tree(b, x, z, 1, 'topiary', 0.65);
+  for (const [x, z] of [[50, 6.5], [50, -6.5], [38, 6], [38, -6], [36, 9], [36, -9], [24, cz + 12], [24, cz - 12], [-4, -67], [-24, -67], [-4, -109], [-24, -109]]) K.tree(b, x, z, 1, 'topiary', 0.65);
   for (const z of [-118, -100, -80, -66]) K.tree(b, 48, z, 1.15); for (let i = 0; i < 22; i++) K.tree(b, -56 - (i % 3) * 7, -130 + i * 9, 1.2 + (i % 4) * 0.12);
   for (let i = 0; i < 9; i++) { K.tree(b, 50 - i * 12, 56 + (i % 2) * 5, 1.2); K.tree(b, 50 - i * 12, -133 - (i % 2) * 5, 1.2); }
   // perimeter walls and neighbouring roofs

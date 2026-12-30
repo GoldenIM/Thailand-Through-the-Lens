@@ -22,9 +22,9 @@ export function yaksha(b, { x, y = 0, z, ry, skin, armour, cloth = '#8c2b2f', cr
   const m = new THREE.Mesh(S.tint(S.yakshaBody(), [skin, armour, '#e0aa3e', '#f7f2e4', '#1b1714', '#b3202a', cloth]), b.m.painted);
   b.at(x, y, z, ry, s, () => {
     b.mesh(m, 0, 0.55, 0);
-    b.prism(K.redent(1, 0.12), K.moulding(1.15, 0, 0.56, 0.1), 'marble');
+    b.prism(K.redent(1, 0.12), K.moulding(1.15, 0, 0.56, 0.1), 'ivory');
     b.lathe([[0.44, 4.55], [0.47, 4.6], [0.47, 4.7], [0.4, 4.78], [0.36, 4.9], [0.38, 4.95], [0.32, 5.1], ...CROWN[crown].map(([r, h]) => [r, h + 0.45 + (heads > 1 ? 0.55 : 0)])], 'goldFine', { seg: 20, collide: false });
-    const face = T('face' + skin, S.sculpt([S.ell([0, 0, 0], [0.17, 0.18, 0.17]), ...S.mirror([S.ell([0.06, 0.05, 0.145], [0.035, 0.03, 0.03], 1, 0.004), S.ell([0.06, 0.05, 0.17], [0.014, 0.014, 0.012], 2, 0.002)]), S.ell([0, -0.02, 0.17], [0.04, 0.035, 0.04]), S.ell([0, -0.085, 0.14], [0.07, 0.018, 0.03], 3, 0.004)], 24), [skin, '#fff', '#111', '#b3202a']);
+    const face = T('face' + skin, S.sculpt([S.ell([0, 0, 0], [0.17, 0.18, 0.17]), ...S.mirror([S.ell([0.06, 0.05, 0.145], [0.035, 0.03, 0.03], 1, 0.004), S.ell([0.06, 0.05, 0.17], [0.014, 0.014, 0.012], 2, 0.002)]), S.ell([0, -0.02, 0.17], [0.04, 0.035, 0.04]), S.ell([0, -0.085, 0.14], [0.07, 0.018, 0.03], 3, 0.004)], 18), [skin, '#fff', '#111', '#b3202a']);
     for (let t = 0; t < heads; t++) { const n = t === heads - 1 && heads > 1 ? 5 : 8, r = 0.44 - t * 0.12; for (let i = 0; i < n; i++) { const a = i / n * 6.283; b.instance('face' + skin, face, 'painted', { x: Math.sin(a) * r, y: 4.95 + t * 0.36, z: Math.cos(a) * r, ry: a, s: 1 - t * 0.15 }); } }
     if (trunk) b.add(T('trunk' + skin, S.sculpt([S.cap([0, 4.27, 0.5], [0, 3.95, 0.72], 0.11, 0.085), S.cap([0, 3.95, 0.72], [0, 3.72, 0.7], 0.085, 0.06), S.cap([0, 3.72, 0.7], [0, 3.62, 0.84], 0.06, 0.04)], 34), [skin]), 'painted');
     b.wall(1.9, 5.5, 1.7, 0, 0, 0.2);
@@ -54,7 +54,7 @@ export function paintedFigure(b, kind, x, y, z, ry, h) {
 }
 export function indra(b, x, y, z, ry, s) { b.instance('indra', T('indra', S.erawan(), ['#e6e1d3', '#a23a35', '#dfab44', '#3f9a74']), 'painted', { x, y, z, ry, s }); }
 export function bronzeLion(b, x, y, z, ry, s) {
-  b.instance('lion', T('lion', S.lion(), ['#4a4334', '#b99448']), 'gilded', { x, y, z, ry, s }); b.at(x, y, z, ry, 1, () => { b.box(0.62 * s, 0.5, 0.8 * s, 'marble', 0, -0.5, 0.02); b.wall(0.5 * s, s, 0.7 * s, 0, 0, 0); });
+  b.instance('lion', T('lion', S.lion(), ['#8a7448', '#d0a850']), 'gilded', { x, y, z, ry, s }); b.at(x, y, z, ry, 1, () => { b.box(0.62 * s, 0.5, 0.8 * s, 'marble', 0, -0.5, 0.02); b.wall(0.5 * s, s, 0.7 * s, 0, 0, 0); });
 }
 export function stoneMan(b, x, y, z, ry, s) { b.instance('stoneman', T('stoneman', S.stoneOfficial(), ['#8b8e86']), 'painted', { x, y, z, ry, s }); b.wall(0.4 * s, s, 0.4 * s, x, y, z); }
 export function goldBuddha(b, mudra, x, y, z, ry, s) {
@@ -122,6 +122,6 @@ export function sala(b, x, z, ry, { field = 'roofBlue', border = 'roofOrange', L
 
 export function city(b, spots, seed = 5) {
   let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mats = ['cream', 'white', 'stone'];
-  for (const [x0, x1, z0, z1, n, h0, h1] of spots) for (let i = 0; i < n; i++) { const h = h0 + Math.pow(r(), 3) * (h1 - h0); const w = 8 + r() * 14, k = i % 3; b.instance('city' + k, g, mats[k], { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0), y: -1, s: [w, h, 8 + r() * 14], shadow: false }); }
+  const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), shades = 3;
+  for (const [x0, x1, z0, z1, n, h0, h1] of spots) for (let i = 0; i < n; i++) { const h = h0 + Math.pow(r(), 3) * (h1 - h0); const w = 8 + r() * 14, k = i % shades; b.instance('city' + k, g, 'city', { x: x0 + r() * (x1 - x0), z: z0 + r() * (z1 - z0), y: -1, s: [w, h, 8 + r() * 14], shadow: false }); }
 }
