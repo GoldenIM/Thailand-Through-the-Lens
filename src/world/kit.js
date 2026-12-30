@@ -1,7 +1,8 @@
 import { litAtNight } from '../core/night.js';
+import { Q } from '../core/quality.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as T from './textures.js';
+import { T } from './painter.js';
 import { emblem, tint } from './sculpt.js';
 import { figureMaterial, yakHead, celestial, garudaFigure } from './figures.js';
 
@@ -19,33 +20,35 @@ export function materials() {
     }
     return m;
   };
-  const gold = T.goldRelief(), roof = (c) => std(T.roofTiles(c), 2.5, { roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.6 });
+  let relief, chains; const gold = () => (relief ||= T.goldRelief()), roof = (c) => std(T.roofTiles(c), 2.5, { roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.6 });
   const glass = (c) => std(T.glassMosaic(c), 1.6, { roughness: 0.25, metalness: 0.35 });
-  mats = {
-    porcelain: std(T.porcelainBands(1), [2.7, 5.2], { roughness: 0.5 }),
-    porcelainFine: std(T.porcelainChains(4), 1.5, { roughness: 0.46 }),
-    porcelainDark: std(T.porcelainLace(8), 2.1, { roughness: 0.52 }),
-    white: std(T.plaster('#ddd8cc'), 4), ivory: std(T.plaster('#d6d1c4'), 4, { roughness: 0.45 }), cream: std(T.plaster('#ddd1b6'), 4), stone: std(T.plaster('#8d8b84'), 2), darkstone: std(T.plaster('#6d7468'), 2),
-    greenGranite: std(T.plaster('#5f7466'), 2, { roughness: 0.6 }), redwall: std(T.plaster('#7d2119'), 4, { roughness: 0.6 }),
-    marble: std(T.paving('#c4c0b5', '#8f8a7d', 8), 6, { roughness: 0.5 }), paving: std(T.paving('#a39a8a', '#6d6557', 8, 4), 6, { roughness: 0.88 }),
-    marbleFloor: std(T.paving('#c9c2b4', '#5d564c', 4, 6), 4, { roughness: 0.18 }), grass: std(T.grass(), 5, { roughness: 1 }),
-    gold: std(gold, 1.7, { roughness: 0.36, metalness: 0.82 }), goldFine: std({ map: gold.map.clone(), normalMap: gold.normalMap.clone() }, 0.9, { roughness: 0.34, metalness: 0.82 }),
-    goldTile: std(T.goldCourses(), 1.9, { roughness: 0.34, metalness: 0.92 }), ogive: std(T.ogiveNet(), 2, { roughness: 0.34, metalness: 0.5 }), pillar: std(T.pillarGlass(), [0.76, 0.7], { roughness: 0.3, metalness: 0.55 }), pillarGold: std(T.pillarGlass('#d99a3c'), [0.6, 0.6], { roughness: 0.32, metalness: 0.65 }), goldPlain: std(null, 1, { color: '#d9a040', roughness: 0.32, metalness: 0.92 }),
-    greenGlass: glass('#1f6d4c'), blueGlass: glass('#1d3f86'), redGlass: glass('#8d1f24'), whiteGlass: glass('#cfd8d2'), blueTile: std(T.glassMosaic('#6d95a6', '#cfcdbd', 12), 1.1, { roughness: 0.3 }),
-    roofOrange: roof('#ad4a1c'), roofGreen: roof('#1f5c3f'), roofBlue: roof('#22375f'), roofYellow: roof('#d09a2c'), roofRed: roof('#96301e'),
-    terracotta: std(T.plaster('#7d3527'), 1, { roughness: 0.6 }), doorGreen: std(null, 1, { color: '#1d4a36', roughness: 0.45 }), lattice: std(null, 1, { color: '#3f8f6c', roughness: 0.4 }), pantheonTile: std(T.glassMosaic('#4a4b72', '#a58f6c', 21), 1, { roughness: 0.3, metalness: 0.15 }),
-    wood: std(null, 1, { color: '#54160f', roughness: 0.5 }), black: std(null, 1, { color: '#17130f', roughness: 0.35 }), ceiling: std(T.ceilingStars(), 3, { roughness: 0.6 }),
-    emerald: new THREE.MeshPhysicalMaterial({ color: '#38502c', roughness: 0.16, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#0c2413', emissiveIntensity: 0.6 }),
-    painted: std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), statue: std(null, 1, { vertexColors: true, roughness: 0.9 }), gilded: std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
-    bark: std(null, 1, { color: '#5b4632', roughness: 1 }), khmer: std(T.plaster('#a39d8c'), 1.5, { roughness: 0.95 }),
+  const make = {
+    porcelain: () => std(T.porcelainBands(1), [2.7, 5.2], { roughness: 0.5 }),
+    porcelainFine: () => std((chains ||= T.porcelainChains(4)), 1.5, { roughness: 0.46 }),
+    porcelainDark: () => std(T.porcelainLace(8), 2.1, { roughness: 0.52 }),
+    white: () => std(T.plaster('#ddd8cc'), 4), ivory: () => std(T.plaster('#d6d1c4'), 4, { roughness: 0.45 }), cream: () => std(T.plaster('#ddd1b6'), 4), stone: () => std(T.plaster('#8d8b84'), 2), darkstone: () => std(T.plaster('#6d7468'), 2),
+    greenGranite: () => std(T.plaster('#5f7466'), 2, { roughness: 0.6 }), redwall: () => std(T.plaster('#7d2119'), 4, { roughness: 0.6 }),
+    marble: () => std(T.paving('#c4c0b5', '#8f8a7d', 8), 6, { roughness: 0.5 }), paving: () => std(T.paving('#a39a8a', '#6d6557', 8, 4), 6, { roughness: 0.88 }),
+    marbleFloor: () => std(T.paving('#c9c2b4', '#5d564c', 4, 6), 4, { roughness: 0.18 }), grass: () => std(T.grass(), 5, { roughness: 1 }),
+    gold: () => std(gold(), 1.7, { roughness: 0.36, metalness: 0.82 }), chatra: () => std({ map: gold().map.clone() }, [0.12, 0.5], { roughness: 0.4, metalness: 0.55, color: '#f0eebc' }), altarGold: () => std({ map: gold().map.clone(), normalMap: gold().normalMap.clone() }, 0.42, { roughness: 0.36, metalness: 0.5, color: '#fff6c4' }), goldFine: () => std({ map: gold().map.clone(), normalMap: gold().normalMap.clone() }, 0.9, { roughness: 0.34, metalness: 0.82 }),
+    goldTile: () => std(T.goldCourses(), 1.9, { roughness: 0.34, metalness: 0.92 }), ogive: () => std(T.ogiveNet(), 2, { roughness: 0.34, metalness: 0.5 }), pillar: () => std(T.pillarGlass(), [0.76, 0.7], { roughness: 0.3, metalness: 0.55 }), pillarGold: () => std(T.pillarGlass('#d99a3c'), [0.6, 0.6], { roughness: 0.32, metalness: 0.65 }), goldPlain: () => std(null, 1, { color: '#d9a040', roughness: 0.32, metalness: 0.92 }),
+    greenGlass: () => glass('#1f6d4c'), blueGlass: () => glass('#1d3f86'), redGlass: () => glass('#8d1f24'), whiteGlass: () => glass('#cfd8d2'), blueTile: () => std(T.glassMosaic('#6d95a6', '#cfcdbd', 12), 1.1, { roughness: 0.3 }),
+    roofOrange: () => roof('#ad4a1c'), roofGreen: () => roof('#1f5c3f'), roofBlue: () => roof('#22375f'), roofYellow: () => roof('#d09a2c'), roofRed: () => roof('#96301e'),
+    terracotta: () => std(T.plaster('#7d3527'), 1, { roughness: 0.6 }), doorGreen: () => std(null, 1, { color: '#1d4a36', roughness: 0.45 }), lattice: () => std(null, 1, { color: '#3f8f6c', roughness: 0.4 }), pantheonTile: () => std(T.glassMosaic('#4a4b72', '#a58f6c', 21), 1, { roughness: 0.3, metalness: 0.15 }),
+    wood: () => std(null, 1, { color: '#54160f', roughness: 0.5 }), black: () => std(null, 1, { color: '#17130f', roughness: 0.35 }), ceiling: () => std(T.ceilingStars(), 3, { roughness: 0.6 }), redGold: () => std(T.redGold(), 1.6, { roughness: 0.5, metalness: 0.15 }), lacquer: () => std(T.lacquer(), 1.3, { roughness: 0.34, metalness: 0.2 }), crystal: () => std(null, 1, { color: '#fff2d6', roughness: 0.15, emissive: '#ffcf86', emissiveIntensity: 0.85 }),
+    emerald: () => new THREE.MeshPhysicalMaterial({ color: '#38502c', roughness: 0.16, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#0c2413', emissiveIntensity: 0.6 }),
+    painted: () => std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), statue: () => std(null, 1, { vertexColors: true, roughness: 0.9 }), gilded: () => std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
+    bark: () => std(null, 1, { color: '#5b4632', roughness: 1 }), khmer: () => std(T.plaster('#a39d8c'), 1.5, { roughness: 0.95 }),
+    ribbed: () => std(T.ribbedRoof(), 2.4, { roughness: 0.75, side: THREE.DoubleSide }), leaf: leafMaterial, city: () => std(T.windows(), 1, { roughness: 0.9 }), land: () => std(null, 1, { color: '#7d8173', roughness: 1 }), figure: figureMaterial,
   };
-  ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { const m = mats['prang' + i] = mats.porcelainFine.clone(); m.color.set(c); });
-  mats.pantheonPrang = mats.porcelainFine.clone(); mats.pantheonPrang.color.set('#bcc98e');
-  mats.leaf = leafMaterial();
-  mats.city = std(T.windows(), 1, { roughness: 0.9 }); mats.land = std(null, 1, { color: '#7d8173', roughness: 1 });
-  const ground = ['paving', 'grass', 'marble', 'marbleFloor'];
-  for (const [k, m] of Object.entries(mats)) { m.name = k; litAtNight(m, k === 'city' || k === 'land' ? k : k === 'leaf' || k === 'bark' ? 'leaf' : ground.includes(k) ? 'ground' : k === 'painted' || k === 'gilded' ? k : m.metalness > 0.6 ? 'metal' : 'temple'); }
-  mats.figure = figureMaterial();
+  const dyed = (c) => () => { const m = make.porcelainFine(); m.color.set(c); return m; };
+  ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { make['prang' + i] = dyed(c); }); make.pantheonPrang = dyed('#bcc98e');
+  // Each material is painted the first time something is built with it.
+  const ground = ['paving', 'grass', 'marble', 'marbleFloor'], own = {}; mats = {};
+  for (const k of Object.keys(make)) Object.defineProperty(mats, k, { enumerable: true, get() {
+    if (own[k]) return own[k]; const m = (own[k] = make[k]()); if (k === 'figure') return m; m.name = k;
+    litAtNight(m, k === 'city' || k === 'land' ? k : k === 'leaf' || k === 'bark' ? 'leaf' : ground.includes(k) ? 'ground' : k === 'painted' || k === 'gilded' ? k : m.metalness > 0.6 ? 'metal' : 'temple'); return m;
+  } });
   return mats;
 }
 
@@ -152,7 +155,8 @@ export class Builder {
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
     (this.buckets[mat] ||= []).push(g);
   }
-  box(w, h, d, mat, x, y, z, o = {}) { this.add(boxGeo(w, h, d), mat, { x, y: y + h / 2, z, collide: true, ...o }); }
+  // Every box is swollen by its own few millimetres, so that two boxes ending on the same plane never fight for the same pixels.
+  box(w, h, d, mat, x, y, z, o = {}) { const e = Math.min(0.0016 * (1 + (this.count = ((this.count || 0) + 3) % 8)), Math.min(w, h, d) * 0.04); this.add(boxGeo(w + e, h + e, d + e), mat, { x, y: y + h / 2, z, collide: true, ...o }); }
   // Invisible collision volume.
   wall(w, h, d, x, y, z, o = {}) { this.add(boxGeo(w, h, d), 'white', { x, y: y + h / 2, z, collide: true, only: true, ...o }); }
   prism(section, profile, mat, o = {}) { this.add(prism(section, profile, o), mat, { collide: true, ...o }); }
@@ -185,42 +189,46 @@ export class Builder {
   }
 
   updateLods(cam) {
-    for (const L of this.lods) {
-      const near = L.items.map((i) => i.p.distanceTo(cam) < i.d), sig = near.map(Number).join(''); if (sig === L.sig) continue; L.sig = sig;
-      let a = 0, b = 0; L.items.forEach((i, k) => (near[k] ? L.m.setMatrixAt(a++, i.x) : L.far.setMatrixAt(b++, i.x)));
-      L.m.count = a; L.far.count = b; L.m.visible = a > 0; L.far.visible = b > 0; L.m.instanceMatrix.needsUpdate = L.far.instanceMatrix.needsUpdate = true;
+    for (const L of this.lods) { // each copy is drawn by the level that suits its distance; past the last one it is not drawn
+      const use = L.items.map((i) => { const d = i.p.distanceTo(cam); let k = 0; while (k < i.d.length && d >= i.d[k]) k++; return k; }), sig = use.join(''); if (sig === L.sig) continue; L.sig = sig;
+      const n = L.levels.map(() => 0); L.items.forEach((it, i) => { const m = L.levels[use[i]]; if (m) m.setMatrixAt(n[use[i]]++, it.x); });
+      L.levels.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; });
     }
   }
-  finish() {
+  finish() { const w = this.finishing(); while (!w.next().done); return this; }
+  * finishing() { // pauses between meshes, see paced()
     this.lods = [];
-    for (const [k, list] of Object.entries(this.buckets)) {
+    for (const [k, list] of Object.entries(this.buckets)) { yield;
       const g = mergeGeometries(list);
       const m = new THREE.Mesh(g, this.m[k]);
       m.castShadow = m.receiveShadow = true; m.name = k; this.group.add(m);
     }
-    for (const [k, e] of Object.entries(this.inst)) {
+    for (const [k, e] of Object.entries(this.inst)) { yield;
       const m = new THREE.InstancedMesh(e.geo, this.m[e.mat], e.list.length);
       e.list.forEach((x, i) => m.setMatrixAt(i, x));
       m.castShadow = e.shadow; m.receiveShadow = true; m.name = k; m.computeBoundingSphere(); this.group.add(m);
-      const tris = (e.geo.index ? e.geo.index.count : e.geo.attributes.position.count) / 3;
-      if (tris > 1500) { // detailed statues get a light version for the distance
-        const far = new THREE.InstancedMesh(e.geo.userData.far || (e.mat === 'leaf' ? (treeGeos.thin ||= thinLeaves(e.geo)) : e.mat.startsWith('face') ? yakHead(30) : coarse(e.geo, tris > 9000 ? 26 : 15)), this.m[e.mat], e.list.length); far.castShadow = e.shadow; far.receiveShadow = true; far.name = k + 'Far'; this.group.add(far);
+      const count = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3, tris = count(e.geo), leaf = e.mat === 'leaf', small = Q.lite ? 0.6 : 1;
+      const level = (geo, name) => { const q = new THREE.InstancedMesh(geo, this.m[e.mat], e.list.length); q.castShadow = e.shadow; q.receiveShadow = true; q.name = k + name; q.boundingSphere = m.boundingSphere.clone(); this.group.add(q); return q; };
+      const items = (d) => e.list.map((x) => ({ x, p: new THREE.Vector3().setFromMatrixPosition(x), d: d(x) }));
+      if (tris > 1500) { // detailed statues get a light version for the distance and a tiny one for farther still
+        const far = e.geo.userData.far || (leaf ? (e.geo.userData.thin ||= thinLeaves(e.geo, 3, 1.62)) : e.mat.startsWith('face') ? yakHead(30) : coarse(e.geo, tris > 9000 ? 26 : 15)), levels = [m, level(far, 'Far')];
+        if (leaf) levels.push(level((e.geo.userData.speck ||= thinLeaves(e.geo, 15, 2.9)), 'Speck')); else if (count(far) > 900) levels.push(level(coarse(far, e.mat.startsWith('face') ? 10 : 13), 'Speck'));
         e.geo.computeBoundingSphere(); const r = e.geo.boundingSphere.radius, v = new THREE.Vector3();
-        this.lods.push({ m, far, items: e.list.map((x) => ({ x, p: new THREE.Vector3().setFromMatrixPosition(x), d: e.mat === 'leaf' ? 70 : r * v.setFromMatrixScale(x).x * 13 })), sig: '' });
-        for (const q of [m, far]) q.boundingSphere = m.boundingSphere.clone();
-      }
+        this.lods.push({ levels, items: items((x) => { const R = r * v.setFromMatrixScale(x).x; return (leaf ? [70 * small, 170 * small] : [R * 13 * small, R * 46 * small]).slice(0, levels.length - 1); }), sig: '' });
+      } else if (this.plain && (k.startsWith('chofa') || k === 'treeT')) this.lods.push({ levels: [m], items: items(() => [(k === 'treeT' ? 420 : 380) * small * small]), sig: '' }); // city roofs and trunks too small to see
     }
-    this.updateLods(new THREE.Vector3(...this.spawn.pos));
-    this.collider = this.solid.length ? mergeVertices(mergeGeometries(this.solid)) : null;
+    this.updateLods(new THREE.Vector3(...this.spawn.pos)); yield;
+    this.collider = this.solid.length ? mergeVertices(mergeGeometries(this.solid)) : null; yield;
     this.buckets = this.inst = this.solid = null;
     return this;
   }
 }
 
-// Distant trees keep every sixth leaf card, enlarged to fill the same crown.
-function thinLeaves(geo) {
-  const out = new THREE.BufferGeometry(), n = geo.attributes.position.count / 6, keep = []; for (let i = 0; i < n; i += 6) keep.push(i);
-  for (const k of Object.keys(geo.attributes)) { const a = geo.attributes[k], w = a.itemSize, d = new Float32Array(keep.length * 6 * w); keep.forEach((q, j) => { for (let i = 0; i < 6 * w; i++) d[j * 6 * w + i] = a.array[q * 6 * w + i]; if (k === 'position') for (let c = 0; c < 3; c++) { const o = j * 18 + c, m = (d[o] + d[o + 6]) / 2; for (let v = 0; v < 6; v++) d[o + v * 3] = m + (d[o + v * 3] - m) * 2.3; } }); out.setAttribute(k, new THREE.Float32BufferAttribute(d, w)); }
+// Distant trees keep some of the leaf cards, enlarged and pulled inward so that the crown keeps its outline.
+function thinLeaves(geo, step, grow) {
+  const P = geo.attributes.position, N = geo.attributes.normal, size = geo.userData.size, n = P.count / 6, out = new THREE.BufferGeometry(), keep = []; for (let i = 0; i < n; i += step) keep.push(i);
+  for (const [k, a] of Object.entries(geo.attributes)) { const w = a.itemSize * 6, d = new Float32Array(keep.length * w); keep.forEach((q, j) => d.set(a.array.subarray(q * w, q * w + w), j * w)); out.setAttribute(k, new THREE.BufferAttribute(d, a.itemSize)); }
+  const O = out.attributes.position.array; keep.forEach((q, j) => { for (let c = 0; c < 3; c++) { const o = j * 18 + c, m = (O[o] + O[o + 6]) / 2, m2 = m - (N.array[q * 18 + c] - (c === 1 ? 0.3 : 0)) * size * (grow - 1) * 0.62; for (let v = 0; v < 6; v++) O[o + v * 3] = m2 + (O[o + v * 3] - m) * grow; } });
   return out;
 }
 
@@ -229,16 +237,19 @@ const coarseCache = new Map();
 function coarse(geo, n) {
   if (coarseCache.has(geo)) return coarseCache.get(geo);
   geo.computeBoundingBox(); const box = geo.boundingBox, s = box.getSize(new THREE.Vector3()), q = Math.max(s.x, s.y, s.z) / n, P = geo.attributes.position, C = geo.attributes.color, U = geo.attributes.uv;
-  const cells = new Map(), id = new Uint32Array(P.count), acc = [];
+  const cells = new Map(), id = new Uint32Array(P.count), acc = [], first = [];
   for (let i = 0; i < P.count; i++) {
     const key = Math.floor((P.getX(i) - box.min.x) / q) + Math.floor((P.getY(i) - box.min.y) / q) * 512 + Math.floor((P.getZ(i) - box.min.z) / q) * 262144;
-    let c = cells.get(key); if (c === undefined) { c = acc.length; cells.set(key, c); acc.push([0, 0, 0, 0, 0, 0, 0, 0, 0]); }
+    let c = cells.get(key); if (c === undefined) { c = acc.length; cells.set(key, c); acc.push([0, 0, 0, 0, 0, 0, 0, 0, 0]); first.push(i); }
     const a = acc[c]; id[i] = c; a[0]++; a[1] += P.getX(i); a[2] += P.getY(i); a[3] += P.getZ(i); if (C) { a[4] += C.getX(i); a[5] += C.getY(i); a[6] += C.getZ(i); } if (U) { a[7] += U.getX(i); a[8] += U.getY(i); }
   }
   const idx = [], T = geo.index ? geo.index.count : P.count, at = (i) => id[geo.index ? geo.index.getX(i) : i], seen = new Set();
   for (let i = 0; i < T; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); }
   const g = new THREE.BufferGeometry(), put = (name, o, w) => g.setAttribute(name, new THREE.Float32BufferAttribute(acc.flatMap((a) => Array.from({ length: w }, (_, j) => a[o + j] / a[0])), w));
-  put('position', 1, 3); if (C) put('color', 4, 3); if (U) put('uv', 7, 2); g.setIndex(idx); g.computeVertexNormals(); coarseCache.set(geo, g); return g;
+  put('position', 1, 3); if (C) put('color', 4, 3); if (U) put('uv', 7, 2);
+  for (const [k, A] of Object.entries(geo.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) { const w = A.itemSize, d = new Float32Array(first.length * w); first.forEach((v, i) => { for (let c = 0; c < w; c++) d[i * w + c] = k === 'lay' && c !== 1 ? 0 : A.getComponent(v, c); }); g.setAttribute(k, new THREE.BufferAttribute(d, w)); }
+  g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (Math.hypot(N.getX(i), N.getY(i), N.getZ(i)) < 0.5) N.setXYZ(i, 0, 1, 0); // thin shells can cancel out
+  coarseCache.set(geo, g); return g;
 }
 
 /* ------------------------------ roof parts ------------------------------ */
@@ -278,7 +289,7 @@ const chofaGeo = (() => { const g = {}; return (lite) => g[lite ? 1 : 0] ||= (()
 /* Thai gabled roof with telescoped sections. Ridge runs along local z; y=0 is the eave of the lowest layer.
  * parts: [{ L, W, H, y }] central (highest) first; W is half-width. */
 export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen', layers = 3, trim = 'gold', pediment = 'gold', scale = 1, ends = [1, -1], figure = 'kinnari', teeth = true }) {
-  const N = 5, cuts = layers === 3 ? [[0, 0.44], [0.41, 0.74], [0.71, 1]] : layers === 2 ? [[0, 0.6], [0.56, 1]] : [[0, 1]];
+  const N = b.plain ? 2 : 5, cuts = layers === 3 ? [[0, 0.44], [0.41, 0.74], [0.71, 1]] : layers === 2 ? [[0, 0.6], [0.56, 1]] : [[0, 1]];
   for (const { L, W, H, y } of parts) {
     const curve = (t, k) => [W * t, y + H * Math.pow(1 - t, 1.28) - k * 0.32 * scale];
     cuts.forEach(([t0, t1], k) => {
@@ -329,6 +340,7 @@ const teethGeo = () => (_teeth ||= new THREE.ConeGeometry(0.11, 0.5, 4, 1).toNon
 // Square column with redented corners, lotus capital.
 const colCache = {};
 export function column(b, x, z, y, h, r, mat, { capMat = 'goldPlain', collide = true } = {}) {
+  const at = new THREE.Vector3(x, y, z).applyMatrix4(b.top).toArray().map((v) => v.toFixed(1)).join(); if ((b.columns ||= new Set()).has(at)) return; b.columns.add(at); // corners shared by two rows get one column
   const key = `col${mat}${h.toFixed(2)}${r}`;
   colCache[key] ||= [prism(redent(1, 0.22), [[r * 1.5, 0], [r * 1.5, 0.18], [r * 1.2, 0.4], [r, 0.5], [r * 0.9, h - 1]], { cap: false }),
     prism(redent(1, 0.22), [[r * 0.9, h - 1], [r * 1.05, h - 0.95], [r * 0.95, h - 0.85], [r * 1.28, h - 0.2], [r * 1.3, h]])];
@@ -340,8 +352,8 @@ export function column(b, x, z, y, h, r, mat, { capMat = 'goldPlain', collide = 
 export function portal(b, x, y, z, ry, w, h, { mat = 'goldFine', leaf = 'black', open = false, spire = true } = {}) {
   b.at(x, y, z, ry, 1, () => {
     for (const s of [1, -1]) { b.box(w * 0.16, h, 0.34, mat, s * w * 0.55, 0, 0.1, { collide: false }); b.box(w * 0.1, h * 1.06, 0.2, mat, s * w * 0.68, 0, 0.05, { collide: false }); }
-    b.box(w * 1.55, h * 0.07, 0.5, mat, 0, h, 0.1, { collide: false }); b.box(w * 1.5, h * 0.06, 0.45, mat, 0, -h * 0.05, 0.1, { collide: false });
-    if (open) for (const s of [1, -1]) b.box(0.08, h, w * 0.48, leaf, s * w * 0.46, 0, -w * 0.26, { collide: false });
+    b.box(w * 1.55, h * 0.07, 0.5, mat, 0, h, 0.1, { collide: false }); if (leaf) b.box(w * 1.5, h * 0.06, 0.45, mat, 0, -h * 0.05, 0.1, { collide: false });
+    if (!leaf); else if (open) for (const s of [1, -1]) b.box(0.08, h, w * 0.48, leaf, s * w * 0.46, 0, -w * 0.26, { collide: false });
     else { b.box(w, h, 0.1, leaf, 0, 0, 0.02, { collide: false }); for (const s of [1, -1]) b.box(w * 0.36, h * 0.86, 0.06, 'goldFine', s * w * 0.24, h * 0.06, 0.06, { collide: false }); }
     if (spire) b.prism(redent(2, 0.16), crownProfile(w * 0.7, h * 0.85), mat, { y: h * 1.07, z: 0.06, sz: 0.32, collide: false });
   });
@@ -382,7 +394,7 @@ export function trident(b, x, y, z, s, mat = 'goldPlain') {
 
 // Mondop-style stepped pyramid spire.
 export function mondopSpire(r, H, tiers = 6) {
-  const p = []; let y = 0;
+  const p = [[0.01, 0]]; let y = 0; // closed underneath: open pavilions show the soffit
   for (let i = 0; i < tiers; i++) {
     const q = r * Math.pow(1 - i / (tiers + 1.6), 1.15), d = H * 0.5 / tiers * (1.25 - i * 0.07);
     p.push([q * 1.08, y], [q * 1.08, y + d * 0.12], [q * 0.92, y + d * 0.42], [q * 0.8, y + d * 0.5], [q * 0.8, y + d]); y += d;
@@ -439,7 +451,7 @@ function treeGeo(kind) {
       for (let k = 0; k < 6; k++) { nor.push(M.x, M.y, M.z); col.push(c.r, c.g, c.b); }
     }
   }
-  const leaf = new THREE.BufferGeometry();
+  const leaf = new THREE.BufferGeometry(); leaf.userData.size = kind === 'topiary' ? 0.12 : 0.62;
   leaf.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); leaf.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   leaf.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); leaf.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const limbs = kind === 'topiary' ? [[[0, 0, 0], [0.1, 0.8, 0], 0.09], [[0.1, 0.8, 0], [0, 2.4, 0], 0.06], [[0.1, 0.9, 0], [0.6, 1.6, 0.1], 0.045], [[0.07, 1.2, 0], [-0.55, 1.8, -0.1], 0.045]]
@@ -460,7 +472,7 @@ export function tree(b, x, z, s = 1, kind = 'tree', y = 0, ry = x * 3.1 + z) {
 export function stairs(b, x, y, z, ry, w, rise, run, mat = 'white', rail = null) {
   b.at(x, y, z, ry, 1, () => {
     const n = Math.max(2, Math.round(rise / 0.24));
-    for (let i = 0; i < n; i++) b.box(w, rise * (i + 1) / n, run / n + 0.01, mat, 0, 0, -run * (i + 0.5) / n, { collide: false });
+    for (let i = 0; i < n; i++) b.box(w, rise * (i + 1) / n - (i === n - 1 ? 0.02 : 0), run / n + 0.01, mat, 0, 0, -run * (i + 0.5) / n, { collide: false });
     const g = new THREE.BufferGeometry(), h = w / 2, P = [[-h, 0, 0.1], [h, 0, 0.1], [h, rise, -run], [-h, rise, -run], [-h, rise, -run - 0.3], [h, rise, -run - 0.3]];
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3, 3, 2, 5, 3, 5, 4].flatMap((i) => P[i]), 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(36), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(24), 2));

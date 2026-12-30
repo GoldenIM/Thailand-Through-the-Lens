@@ -3,15 +3,15 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { Flight, wrap } from './flight.js';
 import { FRAMES, between, toMap, toLocal } from './atlas.js';
 
-const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32, JUMP = 4.9, LEAP = 5.7, FALL = 12; // a hop of about 1 m, 1.35 m at a run, about 0.9 s in the air
-const _t = new THREE.Vector3(), _c = new THREE.Vector3(), _seg = new THREE.Line3(), _box = new THREE.Box3(), _ray = new THREE.Ray(), _m = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32, JUMP = 4.9, LEAP = 5.7, FALL = 12, CLIMB = 0.45; // a hop of about 1 m, 1.35 m at a run, about 0.9 s in the air
+const _t = new THREE.Vector3(), _c = new THREE.Vector3(), _seg = new THREE.Line3(), _box = new THREE.Box3(), _ray = new THREE.Ray(), _m = new THREE.Vector3(), _w = new THREE.Vector3();
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export class Player {
   constructor(camera) {
     this.camera = camera; this.keys = new Set(); this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = this.pitch = this.roll = 0; this.fov = this.fovTarget = 65; this.mode = 'walk'; this.vy = 0; this.bob = 0; this.eyeY = 0; this.stride = 0;
-    this.sy = this.sp = this.bank = this.lean = this.kick = this.chase = 0; this.auto = null; this.fpv = false; // fpv: look through the drone's own lens; smoothed drone view, banking and chase distance
+    this.sy = this.sp = this.bank = this.lean = this.kick = this.chase = 0; this.auto = null; this.fpv = false; this.stick = { x: 0, y: 0 }; this.sprint = this.holding = false; this.idle = 0; // fpv: look through the drone's own lens; smoothed drone view, banking and chase distance
   }
   // Crossing to the other temple's half of the map: same place, same motion, measured from the new temple.
   cross(b) {
@@ -27,8 +27,9 @@ export class Player {
   setWorld(b) {
     this.world = b; this.bvh = b.bvh ||= new MeshBVH(b.collider);
     this.pos.set(...b.spawn.pos); this.yaw = b.spawn.yaw; this.pitch = b.spawn.pitch || 0; this.roll = 0; this.vel.set(0, 0, 0); this.vy = 0;
-    this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null; this.auto = null; this.settle();
+    this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null; this.auto = null; this.sprint = this.latch = false; this.settle();
   }
+  get running() { return this.sprint || !!this.latch; }
   settle() { this.hop = this.hopV = this.want = 0; this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
   // Key presses arrive here directly, so a tap shorter than a frame still counts.
   press(code) {
@@ -36,8 +37,13 @@ export class Player {
     if (code === 'Space') this.want = 0.25; // remembered briefly: pressing just before landing jumps again
     if (code === 'KeyW') { const t = performance.now(); this.dash = t - (this.tapW || 0) < 320; this.tapW = t; } // double tap runs until W is released
   }
+  // A short tap on Shift switches running on or off: many keyboards cannot send Shift, W and Space together.
+  tapShift(down) {
+    const t = performance.now(); if (down) { this.shiftAt = t; this.ran = this.sprint || this.latch; return false; }
+    if (this.mode !== 'walk' || t - (this.shiftAt ?? -1e9) > 260) return false; this.sprint = !this.ran; this.latch = false; return true;
+  }
   look(dx, dy) {
-    if (this.auto && Math.abs(dx) + Math.abs(dy) > 3) this.auto.free = true; // keep gliding, let the player look around
+    if (this.auto && (this.holding || Math.abs(dx) + Math.abs(dy) > 3)) { this.auto.free = true; this.idle = 0; } // keep gliding, let the player look around
     const k = 0.0021 * Math.min(1, this.fov / 65);
     this.yaw -= dx * k; this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k, -1.54, 1.54);
   }
@@ -85,16 +91,17 @@ export class Player {
   update(dt, active) {
     dt = Math.min(dt, 0.05);
     const K = (...c) => active && c.some((x) => this.keys.has(x));
-    const f = (K('KeyW', 'ArrowUp') ? 1 : 0) - (K('KeyS', 'ArrowDown') ? 1 : 0), s = (K('KeyD', 'ArrowRight') ? 1 : 0) - (K('KeyA', 'ArrowLeft') ? 1 : 0);
+    const st = this.stick, f = (K('KeyW', 'ArrowUp') ? 1 : 0) - (K('KeyS', 'ArrowDown') ? 1 : 0) + (active ? st.y : 0), s = (K('KeyD', 'ArrowRight') ? 1 : 0) - (K('KeyA', 'ArrowLeft') ? 1 : 0) + (active ? st.x : 0);
     const fast = K('ShiftLeft', 'ShiftRight');
     const dir = _m.set(s, 0, -f); if (dir.lengthSq() > 1) dir.normalize(); dir.applyAxisAngle(UP, this.mode === 'drone' ? this.sy : this.yaw);
     const wish = dir.clone(), slow = this.raised ? 0.45 : 1;
     this.fov = damp(this.fov, this.fovTarget, 10, dt);
     if (!this.keys.has('KeyW')) this.dash = false;
-    if (fast && f) this.late = 0.9; else this.late = f ? Math.max(0, (this.late || 0) - dt) : 0; // running carries on for a moment after Shift, since many keyboards cannot send Shift, W and Space together
-    const run = fast || this.dash || this.late > 0; if (this.mode === 'walk') this.jump(dt, active, run && f);
+    // Running stays on after Shift is let go, until the walker stops: many keyboards never send Space while W and Shift are both down, so W and Space alone must be enough.
+    if (fast && f) { this.press3 = (this.press3 || 0) + dt; if (this.press3 > 0.26) this.latch = true; } else this.press3 = 0; if (!f && !s && !fast) this.latch = false;
+    const run = f >= 0 && (fast || this.dash || this.sprint || this.latch || (active && st.run)); if (this.mode === 'walk') this.jump(dt, active, run && f);
     if (this.mode === 'walk') this.walk(dt, wish, (run ? 6.2 : 3) * slow * (this.hop ? (run ? 1.3 : 1.55) : 1)); else {
-      const lift = (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0);
+      const lift = (K('Space') ? 1 : 0) - (K('KeyC') ? 1 : 0);
       if (this.auto && !this.auto.locked && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
       if (this.auto) { if (active) this.glide(dt); } else {
         if (!this.raised && f) { wish.x *= Math.cos(this.sp); wish.z *= Math.cos(this.sp); wish.y = f * Math.sin(this.sp); } // fly where you look, swoop and climb
@@ -102,13 +109,14 @@ export class Player {
       }
       return this.droneView(dt, s);
     }
-    const cam = this.camera, moving = Math.hypot(this.vel.x, this.vel.z);
-    cam.position.set(this.pos.x, this.mode === 'walk' ? this.eyeY + this.hop + (this.raised || this.hop ? 0 : Math.sin(this.bob) * 0.025 * Math.min(1, moving / 3)) : this.pos.y, this.pos.z);
-    cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ'); cam.fov = this.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const cam = this.camera, moving = Math.hypot(this.vel.x, this.vel.z); this.rush = damp(this.rush || 0, this.raised ? 0 : THREE.MathUtils.clamp((moving - 3.4) / 2.8, 0, 1), 5, dt); // running widens the view a little and rocks it more
+    cam.position.set(this.pos.x, this.mode === 'walk' ? this.eyeY + this.hop + (this.raised || this.hop ? 0 : Math.sin(this.bob) * (0.025 + this.rush * 0.02) * Math.min(1, moving / 3)) : this.pos.y, this.pos.z);
+    cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ'); cam.fov = this.fov + this.rush * 5; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   glide(dt) {
     const old = this.pos.clone(), A = this.auto; A.step(dt, this.pos); if (dt > 0) this.vel.copy(this.pos).sub(old).divideScalar(dt);
-    if (!A.free) { const [y, p] = A.heading(this.pos), k = 1 - Math.exp(-Math.min(2.6, (A.phase === 'go' ? A.t : 9) * 1.1) * dt); this.yaw += wrap(y - this.yaw) * k; this.pitch += (p - this.pitch) * k; }
+    if (A.free && !this.holding && (A.leaving || A.crossing) && (this.idle += dt) > 4) { A.free = false; this.back = 0; } // after a look around, ease back to the way ahead
+    if (!A.free) { this.back = Math.min(9, (this.back ?? 9) + dt); const [y, p] = A.heading(this.pos), k = 1 - Math.exp(-Math.min(2.6, (A.phase === 'go' ? A.t : 9) * 1.1, 0.4 + this.back) * dt); this.yaw += wrap(y - this.yaw) * k; this.pitch += (p - this.pitch) * k; }
   }
   // Weighty camera: smoothed heading, banking into turns, a trailing view of the drone, wider lens at speed.
   droneView(dt, side) {
@@ -138,23 +146,25 @@ export class Player {
     if (this.hop <= 0 && this.hopV <= 0) { this.hop = this.hopV = 0; this.eyeY -= 0.09; this.stride = 0; this.onStep?.(); } // land with a small knee bend
   }
   walk(dt, wish, speed) {
+    const up = STEP + (this.interiorAt(this.pos) ? 0 : Math.min(CLIMB, this.hop)); // in the air the feet clear a higher edge; altars and rails stay out of reach
     const grip = this.hop ? (wish.lengthSq() ? 5 : 1.2) : 11; // in the air the walker keeps the momentum of the take-off
     this.vel.x = damp(this.vel.x, wish.x * speed, grip, dt); this.vel.z = damp(this.vel.z, wish.z * speed, grip, dt);
     const steps = Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / 0.12) || 1, h = dt / steps, p = this.pos;
     for (let i = 0; i < steps; i++) {
       const old = p.clone(); p.x += this.vel.x * h; p.z += this.vel.z * h;
       for (let k = 0; k < 3; k++) {
-        const d = this.resolve(new THREE.Vector3(p.x, p.y + STEP + RADIUS, p.z), new THREE.Vector3(p.x, p.y + 1.7, p.z), RADIUS, true);
+        const d = this.resolve(new THREE.Vector3(p.x, p.y + up + RADIUS, p.z), new THREE.Vector3(p.x, p.y + 1.7, p.z), RADIUS, true);
         if (d.lengthSq() < 1e-8) break; p.x += d.x; p.z += d.z;
       }
+      if (!this.interiorAt(p) && this.avoid(_w.set(p.x, p.y + 1, p.z), RADIUS)) { p.x = _w.x; p.z = _w.z; } // trees and houses of the city just outside the temple
       const B = this.world.bounds.walk; p.x = THREE.MathUtils.clamp(p.x, B[0], B[1]); p.z = THREE.MathUtils.clamp(p.z, B[2], B[3]);
-      const g = this.ground(p.x, p.y + STEP + 0.1, p.z);
+      const g = this.ground(p.x, p.y + up + 0.1, p.z), rise = g - p.y;
       if (g < p.y - 3.2) p.copy(old); // no walking off high ledges
-      else if (g >= p.y - 0.45) { p.y = g; this.vy = 0; } else { this.vy -= 14 * h; p.y = Math.max(g, p.y + this.vy * h); }
+      else if (g >= p.y - 0.45) { p.y = g; this.vy = 0; if (this.hop && rise > 0.05) { this.eyeY += Math.min(rise, this.hop); this.hop = Math.max(1e-4, this.hop - rise); } } else { this.vy -= 14 * h; p.y = Math.max(g, p.y + this.vy * h); }
     }
     this.eyeY = Math.abs(p.y + EYE - this.eyeY) > 2 ? p.y + EYE : damp(this.eyeY, p.y + EYE, 14, dt);
     const v = Math.hypot(this.vel.x, this.vel.z); this.bob += v * dt * 2.6; this.stride += v * dt;
-    if (this.stride > 1.35 && !this.hop) { this.stride = 0; this.onStep?.(); }
+    if (this.stride > 1.35 + (this.rush || 0) * 0.65 && !this.hop) { this.stride = 0; this.onStep?.(); }
   }
   fly(dt, wish, speed, lift) {
     const g = this.raised ? 3.2 : wish.lengthSq() ? 1.7 : 1.15; // long, soft coast when the stick is released

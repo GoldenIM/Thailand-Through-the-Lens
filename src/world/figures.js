@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { litAtNight } from '../core/night.js';
+import { Q } from '../core/quality.js';
+import { shrink } from './textures.js';
 import { cap, ell, mirror, meshField, sculpt, buddhaPrims, field, tint, cut } from './sculpt.js';
 
 /* Dressed statues. Limbs and garments are lofted surfaces with real UVs, so the ornament (glazed flowers, beaded borders,
@@ -66,17 +68,16 @@ export function figureMaterial() {
 const V = (a) => new THREE.Vector3(...a), C = (c) => new THREE.Color(c);
 // Look of a part: c colour, a accent, l ornament layer, m metalness, h relief height in metres
 const paint = (geo, { c = '#ffffff', a = '#2f6b52', l = 'plain', m = 0, h = 0.012 } = {}) => {
-  let g = geo.index ? geo.toNonIndexed() : geo; const n = g.attributes.position.count, k = C(c), q = C(a), tone = geo.userData.tone, col = g.attributes.color && !tone ? null : new Float32Array(n * 3), acc = new Float32Array(n * 3), lay = new Float32Array(n * 3);
+  const g = geo.clone(); if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i), 1)); const n = g.attributes.position.count, k = C(c), q = C(a), tone = geo.userData.tone, col = g.attributes.color && !tone ? null : new Float32Array(n * 3), acc = new Float32Array(n * 3), lay = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { if (col) { k.toArray(col, i * 3); if (tone) { const o = g.attributes.color.array; for (let j = 0; j < 3; j++) col[i * 3 + j] *= o[i * 3 + j]; } } q.toArray(acc, i * 3); lay.set([L[l], m, h], i * 3); }
   if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('acc', new THREE.BufferAttribute(acc, 3)); g.setAttribute('lay', new THREE.BufferAttribute(lay, 3)); return g;
 };
 class Fig {
-  constructor(q = 1) { this.g = []; this.q = q; } // q: 1 near, lower for the distance version
+  constructor(q = 1) { this.g = []; this.q = q; this.k = q < 1 ? q : Q.lite ? 0.6 : 1; } // q: 1 near, lower for the distance version
   put(geo, look, M) { const g = paint(geo, look); if (M) g.applyMatrix4(M); this.g.push(g); return this; }
-  both(geo, look, M) { const g = paint(geo, look); if (M) g.applyMatrix4(M); this.g.push(g, flip(g)); return this; }
   // Surface through rings [x, y, z, rx, rz] along a path. side: fixed sideways axis. uw/vl: metres per ornament repeat, or v01 for borders
   loft(rings, look, { seg = 20, side = [1, 0, 0], smooth = 0, uw = 0.5, vl = 0.5, v01 = false, twin = false, fn, cap = true } = {}) {
-    if (this.q < 1) { seg = Math.max(6, Math.round(seg * this.q)); smooth = smooth ? Math.max(rings.length, Math.round(smooth * this.q)) : 0; }
+    if (this.k < 1) { seg = Math.max(6, Math.round(seg * this.k)); smooth = smooth ? Math.max(rings.length, Math.round(smooth * this.k)) : 0; }
     if (smooth) { const P = new THREE.CatmullRomCurve3(rings.map((r) => V(r))), out = []; for (let i = 0; i <= smooth; i++) { const t = i / smooth, f = t * (rings.length - 1), k = Math.min(rings.length - 2, Math.floor(f)), u = f - k, w = u * u * (3 - 2 * u), p = P.getPoint(t); out.push([p.x, p.y, p.z, rings[k][3] + (rings[k + 1][3] - rings[k][3]) * w, rings[k][4] + (rings[k + 1][4] - rings[k][4]) * w]); } rings = out; }
     if (cap) { const e = (r) => [r[0], r[1], r[2], 1e-5, 1e-5], a = rings[0], b = rings.at(-1); rings = [...(a[3] > 0.006 && !v01 ? [e(a), a.slice()] : []), ...rings, ...(b[3] > 0.006 && !v01 ? [b.slice(), e(b)] : [])]; }
     const n = rings.length, pos = [], uv = [], idx = [], c = rings.map((r) => V(r)), T = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), sd = V(side); let v = 0;
@@ -105,7 +106,7 @@ class Fig {
     const u = g.attributes.uv, k = 1 / Math.max(w, 0.05) * 0.9; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * k + 0.5, u.getY(i) * k);
     if (twin) { this.put(g.clone(), look, M); return this.put(g, look, mirrorX.clone().multiply(M)); } return this.put(g, look, M);
   }
-  ball(p, r, look, seg = 12) { const g = new THREE.SphereGeometry(1, Math.max(6, seg * this.q | 0), Math.max(4, seg * 0.7 * this.q | 0)); return this.put(g, look, at(p, [0, 0, 0], Array.isArray(r) ? r : [r, r, r])); }
+  ball(p, r, look, seg = 12) { const g = new THREE.SphereGeometry(1, Math.max(6, seg * this.k | 0), Math.max(4, seg * 0.7 * this.k | 0)); return this.put(g, look, at(p, [0, 0, 0], Array.isArray(r) ? r : [r, r, r])); }
   // Fist closed around an upright shaft of radius R at p, coming from the +x side (dir 1) or -x (dir -1)
   fist(p, R, k, look, turn = 0, dir = 1) { const s = Math.max(R * 1.08, k * 1.75); return this.put(fistGeo(this.q < 1 ? 16 : 54).clone(), look, at(p, [0, turn, 0], [s * dir, s, s])); }
   done() { const g = mergeGeometries(this.g.map((q) => { for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color', 'acc', 'lay'].includes(k)) q.deleteAttribute(k); if (!q.attributes.uv) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; })); this.g = null; return g; }
@@ -118,7 +119,7 @@ const fistGeo = (res) => once('fist' + res, () => { const y = (i) => 0.93 - i * 
 const mirrorX = new THREE.Matrix4().makeScale(-1, 1, 1);
 const at = (p, r = [0, 0, 0], s = [1, 1, 1]) => new THREE.Matrix4().compose(V(p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'YXZ')), V(s));
 const applied = Fig.prototype.put; // mirrored parts need their triangles turned round
-Fig.prototype.put = function (geo, look, M) { if (M && M.determinant() < 0) { const g = (geo.index ? geo.toNonIndexed() : geo.clone()); g.userData.tone = geo.userData.tone; for (const k of Object.keys(g.attributes)) { const a = g.attributes[k], z = a.itemSize; for (let i = 0; i < a.count; i += 3) for (let j = 0; j < z; j++) { const t = a.array[(i + 1) * z + j]; a.array[(i + 1) * z + j] = a.array[(i + 2) * z + j]; a.array[(i + 2) * z + j] = t; } } geo = g; } return applied.call(this, geo, look, M); };
+Fig.prototype.put = function (geo, look, M) { applied.call(this, geo, look, M); if (M && M.determinant() < 0) { const a = this.g.at(-1).index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } } return this; };
 
 const cache = new Map(), once = (k, f) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k); };
 // Build a figure at two levels of detail
@@ -165,7 +166,7 @@ function yakFace(skin) {
   both((m) => { const x = X(0.165 * m), y = Y(0.073); const eye = (s) => { g.beginPath(); g.moveTo(x - m * -0.115 * W * s, y - 0.03 * W * s); g.quadraticCurveTo(x, y - 0.115 * W * s, x + m * -0.1 * W * s, y + 0.035 * W * s); g.quadraticCurveTo(x, y + 0.095 * W * s, x - m * -0.115 * W * s, y - 0.03 * W * s); }; eye(1.12); g.fillStyle = ink; g.fill(); eye(1); g.fillStyle = gold; g.fill(); eye(0.88); g.fillStyle = '#fbf8ef'; g.fill(); eye(0.88); g.save(); g.clip(); g.fillStyle = light ? '#1e46a8' : '#7c3a16'; g.beginPath(); g.arc(x, y + 4, 38, 0, 7); g.fill(); g.fillStyle = '#080808'; g.beginPath(); g.arc(x, y + 4, 24, 0, 7); g.fill(); g.restore(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x + 10, y - 9, 7, 0, 7); g.fill(); });
   g.fillStyle = gold; g.beginPath(); g.moveTo(X(0), Y(0.2)); g.lineTo(X(0.028), Y(0.15)); g.lineTo(X(0), Y(0.1)); g.lineTo(X(-0.028), Y(0.15)); g.fill(); g.fillStyle = red; g.beginPath(); g.arc(X(0), Y(0.15), 11, 0, 7); g.fill();
   // the tusks are modelled, keep the paint off them
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }); m.name = 'yakface'; litAtNight(m, 'figure'); return (faces[skin] = m);
+  const t = new THREE.CanvasTexture(shrink(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }); m.name = 'yakface'; litAtNight(m, 'figure'); return (faces[skin] = m);
 }
 const small = (skin) => once('small' + skin, () => { const g = yakHead(26).clone(); return g; });
 
@@ -288,7 +289,7 @@ Fig.prototype.arm = function (pts, skin, { trim = J, r = [0.03, 0.026, 0.023, 0.
 const PAIR = (f) => { f(1); f(-1); };
 
 /* ---- Buddha images ---- */
-const curls = (f, look, o, s) => { if (f.q < 1) return; const g = new THREE.ConeGeometry(1, 1.5, 7, 2); { const q = g.attributes.position; for (let i = 0; i < q.count; i++) if (Math.abs(q.getY(i)) < 0.1) q.setXYZ(i, q.getX(i) * 1.55, 0.05, q.getZ(i) * 1.55); g.translate(0, 0.35, 0); g.computeVertexNormals(); } const up = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), Q = new THREE.Quaternion(), put = (c, r, k) => f.put(g.clone(), look, new THREE.Matrix4().compose(new THREE.Vector3(o[0] + c[0] + D.x * r[0] * s, o[1] + c[1] + D.y * r[1] * s, o[2] + c[2] + D.z * r[2] * s), Q.setFromUnitVectors(up, D), new THREE.Vector3(k, k, k).multiplyScalar(s)));
+const curls = (f, look, o, s) => { if (f.q < 1) return; const g = new THREE.ConeGeometry(1, 1.5, Q.lite ? 5 : 7, Q.lite ? 1 : 2); { const q = g.attributes.position; for (let i = 0; i < q.count; i++) if (Math.abs(q.getY(i)) < 0.1) q.setXYZ(i, q.getX(i) * 1.55, 0.05, q.getZ(i) * 1.55); g.translate(0, 0.35, 0); g.computeVertexNormals(); } const up = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), tw = new THREE.Quaternion(), put = (c, r, k) => f.put(g.clone(), look, new THREE.Matrix4().compose(new THREE.Vector3(o[0] + c[0] + D.x * r[0] * s, o[1] + c[1] + D.y * r[1] * s, o[2] + c[2] + D.z * r[2] * s), tw.setFromUnitVectors(up, D), new THREE.Vector3(k, k, k).multiplyScalar(s)));
   const n = 760; for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, a = i * 2.39996, r = Math.sqrt(1 - y * y); D.set(Math.cos(a) * r, y, Math.sin(a) * r); if (y < (D.z > 0 ? 0.36 + D.z * 0.2 - Math.abs(D.x) * 0.42 : -0.6 - D.z * 0.1) || (Math.abs(D.x) > 0.9 && y < 0.05)) continue; put([0, 0.67 * s, -0.075 * s], [0.35, 0.373, 0.398], 0.0235); }
   for (let i = 0; i < 120; i++) { const y = 1 - (i + 0.5) / 120, a = i * 2.39996, r = Math.sqrt(1 - y * y); D.set(Math.cos(a) * r, y, Math.sin(a) * r); put([0, 1.0 * s, -0.09 * s], [0.175, 0.16, 0.175], 0.022); } };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }, smax = (a, b, k) => -smin(-a, -b, k);
@@ -316,9 +317,10 @@ const seatBody = (mudra, dressed) => {
   const f = (x, y, z) => smin(skin(x, y, z), cloth(x, y, z), 0.007); f.part = (x, y, z) => (cloth(x, y, z) < skin(x, y, z) ? 1 : 0); return f; };
   const f = make(skinF, wrapF, lowerF), all = [skinF, wrapF, lowerF]; f.key = 'seat' + mudra + dressed; f.near = (x, y, z, r) => make(...all.map((q) => q.near(x, y, z, r + 0.03))); f.min = [0, 1, 2].map((i) => Math.min(...all.map((q) => q.min[i])) - 0.02); f.max = [0, 1, 2].map((i) => Math.max(...all.map((q) => q.max[i])) + 0.02); return f;
 };
+const seatShape = (mudra, dressed, lo) => once('sb' + mudra + lo + dressed, () => meshField(seatBody(mudra, dressed), lo ? 32 : 136));
 export const seated = (mudra, dressed = false) => twoLevels('seated' + mudra + dressed, (f) => {
-  const lo = f.q < 1, gold = { m: 0.85 }, geo = tint(once('sb' + mudra + lo + dressed, () => meshField(seatBody(mudra, dressed), lo ? 32 : 136)), ['#d8ad5c', dressed ? '#d06a18' : '#d0a452']); f.put(geo, gold);
-  if (dressed) { const l = f.g.at(-1).attributes.lay, part = geo.userData.parts2, I = geo.index; for (let i = 0; i < l.count; i++) if (part[I.getX(i)] === 1) l.setXYZ(i, 0, 0.04, 0); } // cloth, not metal
+  const lo = f.q < 1, gold = { m: 0.85 }, geo = tint(seatShape(mudra, dressed, lo), ['#d8ad5c', dressed ? '#d06a18' : '#d0a452']); f.put(geo, gold);
+  if (dressed) { const l = f.g.at(-1).attributes.lay, part = geo.userData.parts2; for (let i = 0; i < l.count; i++) if (part[i] === 1) l.setXYZ(i, 0, 0.04, 0); } // cloth, not metal
   const s = 0.285, o = [0, 0.812, 0.006], hair = { c: '#ac8340', m: 0.85 }; f.head(o, s, 'gold', { res: 116, look: gold }); curls(f, hair, o, s); f.ball([0, o[1] + 1.0 * s, o[2] - 0.09 * s], [0.172 * s, 0.158 * s, 0.172 * s], hair, 14);
   const y = o[1] + 1.145 * s, z = o[2] - 0.09 * s; return f.loft([[0, y, z, 0.026, 0.026], [0, y + 0.012, z, 0.035, 0.035], [0, y + 0.024, z, 0.03, 0.03], [0, y + 0.03, z, 0.037, 0.037], [0, y + 0.05, z, 0.03, 0.03], [0, y + 0.1, z, 0.016, 0.018], [0, y + 0.23, z, 0.0012, 0.0012]], { ...gold, c: '#e0b866' }, { seg: 18, smooth: 26 });
 }, 0.4);
@@ -399,13 +401,14 @@ const oldHead = (res) => once('old' + res, () => { // an old, smiling face: broa
     y += front * (0.055 * Math.min(1, ax / 0.11) ** 1.6 * G(y - 0.262, 0.06) * G(ax - 0.09, 0.09) - 0.02 * G(y - 0.53, 0.05) * Math.min(1, ax / 0.24) ** 2); if (front && ax < 0.13) x *= 1 + 0.42 * G(y - 0.255, 0.05);
     x *= 1 + 0.13 * low; z += front * (0.03 * G(ax - 0.15, 0.06) * G(y - 0.37, 0.07) - 0.014 * G(ax - 0.17 - (0.33 - y) * 0.25, 0.014) * G(y - 0.3, 0.09) - 0.006 * (0.5 + 0.5 * Math.cos(y * 150)) * G(y - 0.74, 0.07) * G(x, 0.22)); p.setXYZ(i, x, y, z); }
   const m = g.index ? g : g; m.computeVertexNormals(); return m; });
-export const hermitFigure = () => twoLevels('hermit', (f) => {
-  const col = '#768186', sk = { c: col, m: 0.12 }, dk = { c: '#6c767a', m: 0.12, l: 'folds', h: 0.005 }; f.put(once('hermb' + (f.q < 1), () => tint(meshField(field([
+const hermitBody = (lo) => once('hermb' + lo, () => tint(meshField(field([
     cap([0.09, 0.1, 0], [0.36, 0.085, 0.12], 0.092, 0.062, 0, 0.06), cap([0.36, 0.085, 0.12], [0.06, 0.05, 0.27], 0.058, 0.036, 0, 0.02), cap([-0.09, 0.11, 0.02], [-0.215, 0.45, 0.17], 0.092, 0.06, 0, 0.06), cap([-0.215, 0.45, 0.17], [-0.2, 0.06, 0.21], 0.056, 0.033, 0, 0.02), ell([-0.206, 0.29, 0.165], [0.05, 0.1, 0.05], 0, 0.04),
     ell([0, 0.12, -0.01], [0.175, 0.12, 0.145], 0, 0.06), cap([0, 0.24, 0.0], [0, 0.44, -0.005], 0.13, 0.125, 0, 0.09), ell([0, 0.255, 0.07], [0.145, 0.105, 0.115], 0, 0.045), cut(ell([0, 0.25, 0.192], [0.009, 0.012, 0.018], 0, 0.014)), cut(cap([-0.1, 0.362, 0.125], [0.1, 0.362, 0.125], 0.004, 0.004, 0, 0.022)),
     cap([-0.145, 0.53, -0.01], [0.145, 0.53, -0.01], 0.056, 0.056, 0, 0.07), ...mirror([ell([0.068, 0.45, 0.09], [0.066, 0.05, 0.034], 0, 0.04), ell([0.07, 0.432, 0.128], [0.008, 0.008, 0.007], 0, 0.004), cap([0.015, 0.545, 0.05], [0.13, 0.565, 0.015], 0.011, 0.01, 0, 0.03)]), cap([0, 0.54, -0.005], [0, 0.64, 0.02], 0.054, 0.048, 0, 0.05),
     cap([-0.17, 0.53, -0.01], [-0.245, 0.505, 0.15], 0.05, 0.04, 0, 0.05), cap([-0.245, 0.505, 0.15], [-0.045, 0.475, 0.235], 0.04, 0.026, 0, 0.025), cap([0.17, 0.53, -0.01], [0.225, 0.32, -0.03], 0.05, 0.039, 0, 0.05), cap([0.225, 0.32, -0.03], [0.29, 0.165, 0.09], 0.039, 0.026, 0, 0.03),
-  ]), f.q < 1 ? 24 : 96), [col])), { m: 0.12 });
+  ]), lo ? 24 : 96), ['#768186']));
+export const hermitFigure = () => twoLevels('hermit', (f) => {
+  const col = '#768186', sk = { c: col, m: 0.12 }, dk = { c: '#6c767a', m: 0.12, l: 'folds', h: 0.005 }; f.put(hermitBody(f.q < 1), { m: 0.12 });
   f.hand([-0.045, 0.475, 0.235], [0.35, -0.93, 0.12], [0, 0.1, -1], 0.075, sk, { side: -1 }).hand([0.29, 0.165, 0.09], [0.3, -0.5, 0.8], [0, -1, -0.4], 0.075, sk, { side: 1 });
   f.foot([-0.2, 0, 0.22], -0.1, 0.15, sk).foot([0.02, 0.03, 0.285], -1.5, 0.14, sk); f.put(oldHead(f.q < 1 ? 20 : 84), { m: 0.12 }, at([0, 0.6, 0.035], [0, 0, 0], [0.188, 0.188, 0.188]));
   // waist cloth with a hanging fold, and cuffs below the knees
@@ -416,13 +419,14 @@ export const hermitFigure = () => twoLevels('hermit', (f) => {
 }, 0.4);
 
 // Bronze guardian lion, seated upright with bared teeth
-export const lionFigure = () => twoLevels('lion', (f) => {
-  const b = { c: '#8a7040', m: 0.7 }, orn = { c: '#a5803c', a: '#4e3a18', m: 0.7, h: 0.008 };
-  f.put(once('lionb' + (f.q < 1), () => tint(meshField(field([
+const lionBody = (lo) => once('lionb' + lo, () => tint(meshField(field([
     ...mirror([cap([0.12, 0.5, 0.12], [0.135, 0.26, 0.16], 0.078, 0.056, 0, 0.05), cap([0.135, 0.26, 0.16], [0.135, 0.06, 0.17], 0.052, 0.048, 0, 0.03), ell([0.14, 0.035, 0.21], [0.062, 0.036, 0.085], 0, 0.03), ell([0.15, 0.2, -0.15], [0.09, 0.16, 0.165], 0, 0.05), ell([0.175, 0.035, 0.02], [0.05, 0.036, 0.12], 0, 0.04), ...[-1, 0, 1].map((i) => ell([0.14 + i * 0.034, 0.035, 0.285], [0.02, 0.024, 0.026], 0, 0.006)),
       ell([0.075, 0.845, 0.225], [0.04, 0.036, 0.03], 1, 0.01), cap([0.02, 0.88, 0.25], [0.12, 0.9, 0.2], 0.018, 0.022, 0, 0.02), cap([0.12, 0.9, 0.2], [0.17, 0.96, 0.12], 0.022, 0.006, 0, 0.02), ell([0.05, 0.775, 0.305], [0.05, 0.042, 0.045], 0, 0.02), ell([0.115, 0.77, 0.15], [0.045, 0.05, 0.07], 0, 0.05), cut(ell([0.075, 0.845, 0.262], [0.022, 0.016, 0.012], 0, 0.008)), cap([0.13, 0.92, 0.03], [0.17, 0.965, 0.0], 0.034, 0.01, 0, 0.02), cap([0.05, 0.75, 0.32], [0.1, 0.745, 0.25], 0.018, 0.014, 0, 0.012), cap([0.1, 0.745, 0.25], [0.13, 0.79, 0.2], 0.014, 0.006, 0, 0.012)]),
     cap([0, 0.22, -0.13], [0, 0.52, 0.03], 0.16, 0.165, 0, 0.08), ell([0, 0.5, 0.1], [0.15, 0.17, 0.12], 0, 0.06), ell([0, 0.81, 0.08], [0.16, 0.15, 0.15], 0, 0.06), ell([0, 0.8, 0.24], [0.09, 0.05, 0.08], 0, 0.03), ell([0, 0.815, 0.33], [0.035, 0.026, 0.025], 1, 0.01), cap([-0.06, 0.685, 0.24], [0.06, 0.685, 0.24], 0.03, 0.03, 0, 0.02), ell([0, 0.675, 0.27], [0.06, 0.026, 0.045], 0, 0.02), ell([0, 0.725, 0.24], [0.085, 0.03, 0.07], 2, 0.006),
-  ]), f.q < 1 ? 26 : 88), ['#8a7040', '#4a3a1c', '#5c231a'])), { m: 0.7 });
+  ]), lo ? 26 : 88), ['#8a7040', '#4a3a1c', '#5c231a']));
+export const lionFigure = () => twoLevels('lion', (f) => {
+  const b = { c: '#8a7040', m: 0.7 }, orn = { c: '#a5803c', a: '#4e3a18', m: 0.7, h: 0.008 };
+  f.put(lionBody(f.q < 1), { m: 0.7 });
   for (const x of [-0.062, -0.022, 0.022, 0.062]) { const big = Math.abs(x) > 0.05; f.loft([[x, 0.752, 0.3 - Math.abs(x) * 0.3, 0.011, 0.01], [x, big ? 0.7 : 0.725, 0.305 - Math.abs(x) * 0.3, 0.003, 0.003]], { c: '#d9c48e', m: 0.3 }, { seg: 6 }); }
   for (const [y, z, r, n, h] of [[0.94, -0.0, 0.13, 7, 0.13], [0.8, -0.05, 0.17, 9, 0.14], [0.67, -0.03, 0.18, 9, 0.13]]) for (let i = 0; i < n; i++) { const a = Math.PI * (0.32 + 1.36 * i / (n - 1)); f.flame(0.07, h, { ...orn, l: 'flame' }, at([Math.sin(a) * r, y - 0.05, z + Math.cos(a) * r * 0.8 + 0.05], [-0.5, a, 0]), { depth: 0.014 }); }
   f.loft([[0, 0.6, 0.05, 0.17, 0.16], [0, 0.6, 0.06, 0.182, 0.175], [0, 0.55, 0.075, 0.186, 0.185], [0, 0.55, 0.07, 0.17, 0.165]], { ...orn, l: 'band' }, { seg: 26, uw: 0.13, v01: true }).ball([0, 0.52, 0.26], [0.034, 0.045, 0.022], orn, 10);
@@ -442,13 +446,14 @@ export const stoneGeneral = () => twoLevels('stone', (f) => {
 }, 0.4);
 
 // Indra on the three-headed Erawan; elephant about 1 unit tall
-export const erawanFigure = () => twoLevels('era', (f) => {
-  const hide = { c: '#ddd8ca' }, trim = { c: '#b8772a', a: '#a23a35', l: 'band', m: 0.4, h: 0.012 }, net = { c: '#a23a35', a: '#e6d8a8', l: 'net', h: 0.01 };
-  f.put(once('erab' + (f.q < 1), () => tint(meshField(field([
+const elephant = (lo) => once('erab' + lo, () => tint(meshField(field([
     ...mirror([cap([0.18, 0.48, 0.24], [0.18, 0.08, 0.27], 0.125, 0.088, 0, 0.06), cap([0.18, 0.48, -0.32], [0.18, 0.08, -0.34], 0.13, 0.088, 0, 0.06), cap([0.18, 0.05, 0.28], [0.18, 0.03, 0.28], 0.098, 0.1, 0, 0.02), cap([0.18, 0.05, -0.33], [0.18, 0.03, -0.33], 0.098, 0.1, 0, 0.02)]),
     ell([0, 0.64, -0.06], [0.29, 0.28, 0.47], 0, 0.09), ...[[-0.72, -0.27, 0.5], [0, 0, 0.6], [0.72, 0.27, 0.5]].flatMap(([a, x, z]) => { const c = Math.cos(a), n = Math.sin(a), w = (u, y, v) => [x + u * c + v * n, y, z + v * c - u * n]; return [ell(w(0, 0.83, 0), [0.155, 0.18, 0.16], 0, 0.09), ...[1, -1].map((m) => ell(w(0.06 * m, 0.95, 0.04), [0.075, 0.07, 0.085], 0, 0.05)), cap(w(0, 0.77, 0.13), w(0, 0.55, 0.22), 0.085, 0.06, 0, 0.05), cap(w(0, 0.55, 0.22), w(0, 0.28, 0.24), 0.06, 0.042, 0, 0.03), cap(w(0, 0.28, 0.24), w(0, 0.2, 0.34), 0.042, 0.026, 0, 0.03), ...[1, -1].map((m) => cap(w(0.075 * m, 0.68, 0.16), w(0.09 * m, 0.6, 0.38), 0.026, 0.005, 1, 0.01)), ...[1, -1].map((m) => ell(w(0.085 * m, 0.815, 0.135), [0.018, 0.015, 0.014], 2, 0.004))]; }),
     ...mirror([ell([0.5, 0.78, 0.38], [0.045, 0.17, 0.12], 0, 0.03), ell([0.165, 0.82, 0.52], [0.05, 0.15, 0.035], 0, 0.03)]), cap([0, 0.72, -0.5], [0, 0.36, -0.58], 0.026, 0.014, 0, 0.03),
-  ]), f.q < 1 ? 26 : 96), ['#ddd8ca', '#f1ead6', '#1b1512'])), hide);
+  ]), lo ? 26 : 96), ['#ddd8ca', '#f1ead6', '#1b1512']));
+export const erawanFigure = () => twoLevels('era', (f) => {
+  const hide = { c: '#ddd8ca' }, trim = { c: '#b8772a', a: '#a23a35', l: 'band', m: 0.4, h: 0.012 }, net = { c: '#a23a35', a: '#e6d8a8', l: 'net', h: 0.01 };
+  f.put(elephant(f.q < 1), hide);
   for (const [a, x, z] of [[-0.72, -0.27, 0.5], [0, 0, 0.6], [0.72, 0.27, 0.5]]) { const M = (o) => new THREE.Matrix4().multiplyMatrices(at([x, 0, z], [0, a, 0]), o); f.flame(0.13, 0.2, { ...trim, l: 'flame' }, M(at([-0.01, 0.98, 0.06], [-0.25, 0, 0])), { depth: 0.03 }); const g = new THREE.SphereGeometry(1, 14, 8); f.put(g, { ...net, l: 'petals' }, M(at([0, 0.9, 0.11], [-0.35, 0, 0], [0.075, 0.09, 0.05]))); }
   f.loft([[0, 0.95, -0.08, 0.16, 0.2], [0, 0.93, -0.08, 0.24, 0.24], [0, 0.75, -0.08, 0.315, 0.27], [0, 0.5, -0.08, 0.325, 0.27]], net, { seg: 30, smooth: 10, uw: 0.25, vl: 0.25 }).loft([[0, 0.52, -0.08, 0.32, 0.265], [0, 0.52, -0.08, 0.335, 0.28], [0, 0.44, -0.08, 0.335, 0.28], [0, 0.44, -0.08, 0.3, 0.25]], trim, { seg: 30, uw: 0.2, v01: true });
   PAIR((s) => PAIR((e) => f.loft([[0.18 * s, 0.13, e > 0 ? 0.265 : -0.335, 0.09, 0.09], [0.18 * s, 0.13, e > 0 ? 0.265 : -0.335, 0.112, 0.112], [0.18 * s, 0.19, e > 0 ? 0.262 : -0.333, 0.112, 0.112], [0.18 * s, 0.19, e > 0 ? 0.262 : -0.333, 0.09, 0.09]], trim, { seg: 16, uw: 0.15, v01: true })));
@@ -463,13 +468,15 @@ function monkeyFace(skin) { // round eyes, muzzle and a wide grin
   const arc = (x, y, r, a, b, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(X(x), Y(y), r * W, a, b); g.stroke(); };
   for (const m of [1, -1]) { for (const [w, col] of [[15, '#1d4a37'], [8, '#c79a3a']]) { arc(0.165 * m, 0.07, 0.135, Math.PI * 1.02, Math.PI * 1.98, w, col); arc(0.25 * m, -0.17, 0.12, m > 0 ? -1.2 : Math.PI - 1.9, m > 0 ? 1.9 : Math.PI + 1.2, w, col); } g.fillStyle = '#17201b'; g.beginPath(); g.arc(X(0.165 * m), Y(0.07), 45, 0, 7); g.fill(); g.fillStyle = '#fbf6e6'; g.beginPath(); g.arc(X(0.165 * m), Y(0.07), 37, 0, 7); g.fill(); g.fillStyle = '#8e2320'; g.beginPath(); g.arc(X(0.165 * m), Y(0.07), 20, 0, 7); g.fill(); g.fillStyle = '#0c0c0c'; g.beginPath(); g.arc(X(0.165 * m), Y(0.07), 10, 0, 7); g.fill(); g.beginPath(); g.ellipse(X(0.05 * m), Y(-0.05), 11, 8, 0, 0, 7); g.fill(); }
   g.fillStyle = '#17201b'; g.beginPath(); g.ellipse(X(0), Y(-0.2), 122, 38, 0, 0, 7); g.fill(); g.fillStyle = '#a8322c'; g.beginPath(); g.ellipse(X(0), Y(-0.2), 114, 31, 0, 0, 7); g.fill(); g.fillStyle = '#f6f0de'; g.fillRect(X(-0.17), Y(-0.17), 0.34 * W, 16); g.fillRect(X(-0.14), Y(-0.215), 0.28 * W, 12); g.fillStyle = '#5b4a35'; for (let i = -4; i <= 4; i++) g.fillRect(X(i * 0.038), Y(-0.17), 2, 30);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); m.name = 'monkeyface'; litAtNight(m, 'figure'); return (mface[skin] = m);
+  const t = new THREE.CanvasTexture(shrink(c)); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); m.name = 'monkeyface'; litAtNight(m, 'figure'); return (mface[skin] = m);
 }
 export { yakHead, yakFace, monkeyFace, Fig, at, once, twoLevels };
 
 export const emeraldBody = () => sculpt([...buddhaPrims('samadhi', { head: false }), ...facePrims(0.262, [0, 0.772, 0.002], true, undefined, true)], 160);
-// The slow sculptures, grouped so that several workers can share them
-export const JOBS = [
-  () => seated('maravijaya'), () => seated('maravijaya', true), () => { emeraldBody(); yakHead(92); },
-  () => { erawanFigure(); garudaFigure(); standing(); }, () => { hermitFigure(); lionFigure(); celestial('kinnari'); celestial('deva', 'painted'); yakHead(30); yakHead(34); },
-];
+// The slow shapes of each temple, one per job so that several workers can share them. Largest first.
+export const JOBS = {
+  arun: [() => seatShape('maravijaya', true, false), () => seatShape('maravijaya', false, false), () => headGeo(116, 'gold'), () => yakHead(92), () => elephant(false), () => headGeo(84, 'green', false), () => headGeo(84, 'gold', false),
+    () => { fistGeo(54); fistGeo(16); headGeo(46, 'white'); }, () => { yakHead(30); yakHead(34); yakHead(26); elephant(true); }, () => { seatShape('maravijaya', true, true); seatShape('maravijaya', false, true); headGeo(20, 'gold'); headGeo(20, 'green', false); headGeo(20, 'gold', false); headGeo(20, 'white'); }],
+  kaew: [emeraldBody, () => yakHead(92), () => headGeo(84, 'gold', false), () => headGeo(84, 'green', false), () => lionBody(false), () => hermitBody(false), () => garudaHead(64), () => { fistGeo(54); fistGeo(16); },
+    () => { yakHead(30); yakHead(26); lionBody(true); hermitBody(true); garudaHead(18); headGeo(20, 'gold', false); headGeo(20, 'green', false); }],
+};

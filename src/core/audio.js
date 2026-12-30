@@ -13,6 +13,7 @@ export function initAudio() {
   const bells = () => { const n = 1 + Math.random() * 3 | 0; for (let i = 0; i < n; i++) tone(1900 + Math.random() * 1400, 1.8, 0.012, 'sine', i * 0.17); setTimeout(bells, 3500 + Math.random() * 7000); };
   birds(); bells();
 }
+export const hush = (off) => { if (ctx) off ? ctx.suspend() : ctx.resume(); }; // silent while the page is in the background
 function noise(loop) {
   const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

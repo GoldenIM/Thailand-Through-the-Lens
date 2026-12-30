@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Q } from '../core/quality.js';
 
 // Every texture in the game is painted here at load time; there are no image files.
 export function rng(seed) {
@@ -11,14 +12,20 @@ export function rng(seed) {
   };
 }
 
+let raw = false; // true while painting for painter.js: plain pixels instead of textures
+export function paint(name, args) { raw = true; try { const r = PAINT[name](...args); return r.data ? { one: r } : r; } finally { raw = false; } }
 function canvas(w, h = w) {
-  const c = document.createElement('canvas');
+  const c = raw ? new OffscreenCanvas(w, h) : document.createElement('canvas');
   c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', raw ? { willReadFrequently: true } : undefined)];
 }
 
-function toTexture(c, { color = true, repeat = true } = {}) {
-  const t = new THREE.CanvasTexture(c);
+// Phones get every picture at half size.
+export const shrink = (c) => { if (!Q.lite || c.width < 512) return c; const [o, g] = canvas(c.width / 2, c.height / 2); g.drawImage(c, 0, 0, o.width, o.height); return o; };
+
+function toTexture(c, { color = true, repeat = true, done = false } = {}) {
+  if (raw) { const o = shrink(c), { width: w, height: h } = o; return { w, h, data: new Uint8Array(o.getContext('2d').getImageData(0, 0, w, h).data.buffer) }; }
+  const t = new THREE.CanvasTexture(done ? c : shrink(c));
   if (color) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
@@ -27,22 +34,20 @@ function toTexture(c, { color = true, repeat = true } = {}) {
 
 // Height (canvas brightness) -> tangent-space normal map.
 function normalFrom(c, strength = 2) {
-  const { width: w, height: h } = c;
-  const src = c.getContext('2d').getImageData(0, 0, w, h).data;
-  const [out, g] = canvas(w, h);
-  const img = g.createImageData(w, h);
-  const H = (x, y) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const dx = (H(x - 1, y) - H(x + 1, y)) * strength;
-    const dy = (H(x, y + 1) - H(x, y - 1)) * strength;
-    const l = Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-    img.data[i] = (dx / l * 0.5 + 0.5) * 255;
-    img.data[i + 1] = (dy / l * 0.5 + 0.5) * 255;
-    img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
-    img.data[i + 3] = 255;
+  const small = shrink(c); if (small !== c) { c = small; strength /= 2; }
+  const { width: w, height: h } = c, src = c.getContext('2d').getImageData(0, 0, w, h).data, H = new Float32Array(w * h);
+  for (let i = 0; i < H.length; i++) H[i] = src[i * 4] / 255 * strength;
+  const [out, g] = raw ? [] : canvas(w, h), img = g?.createImageData(w, h), px = new Uint32Array(raw ? w * h : img.data.buffer);
+  for (let y = 0; y < h; y++) {
+    const r = y * w, up = (y ? y - 1 : h - 1) * w, dn = (y < h - 1 ? y + 1 : 0) * w;
+    for (let x = 0; x < w; x++) {
+      const dx = H[r + (x ? x - 1 : w - 1)] - H[r + (x < w - 1 ? x + 1 : 0)], dy = H[dn + x] - H[up + x], l = 127.5 / Math.sqrt(dx * dx + dy * dy + 1);
+      px[r + x] = (dx * l + 127.5 + 0.5) | ((dy * l + 127.5 + 0.5) << 8) | ((l + 127.5 + 0.5) << 16) | 0xff000000;
+    }
   }
+  if (raw) return { w, h, data: new Uint8Array(px.buffer) };
   g.putImageData(img, 0, 0);
-  return toTexture(out, { color: false });
+  const t = toTexture(out, { color: false, done: true }); return t;
 }
 
 function speckle(g, w, h, r, n, alpha, light = true) {
@@ -177,7 +182,8 @@ export function goldRelief(seed = 5) {
   return { map: toTexture(c), normalMap: normalFrom(bc, 2.6) };
 }
 
-export function roofTiles(color, seed = 7) {
+const tileRelief = {};
+export function roofTiles(color, seed = 7, want = null) {
   const S = 1024, N = 12, q = S / N, r = rng(seed);
   const [c, g] = canvas(S), [bc, b] = canvas(S);
   const col = new THREE.Color();
@@ -200,7 +206,8 @@ export function roofTiles(color, seed = 7) {
   g.globalCompositeOperation = 'source-over';
   for (let j = 0; j < N; j++) { const l = g.createLinearGradient(0, j * q - q * 0.1, 0, j * q + q * 0.45); l.addColorStop(0, 'rgba(20,14,10,.34)'); l.addColorStop(1, 'rgba(20,14,10,0)'); g.fillStyle = l; g.fillRect(0, j * q - q * 0.1, S, q * 0.55); }
   speckle(g, S, S, r, 9000, 0.14);
-  return { map: toTexture(c), normalMap: normalFrom(bc, 2.8) };
+  if (want) return want === 'relief' ? normalFrom(bc, 2.8) : { map: toTexture(c) };
+  return { map: toTexture(c), normalMap: (tileRelief[seed] ||= normalFrom(bc, 2.8)).clone() };
 }
 
 export function paving(base, joint, cells = 4, seed = 9) { // staggered slabs, each cut from slightly different stone
@@ -209,6 +216,14 @@ export function paving(base, joint, cells = 4, seed = 9) { // staggered slabs, e
   for (let j = 0; j < rows; j++) for (let i = -1; i < S / w; i++) { const x = i * w + (j % 2 ? w / 2 : 0), v = rng((((i + S / w) % (S / w)) * 53 + j * 17 + seed) | 0), a = v(), z = v(); col.set(base).offsetHSL((z - 0.5) * 0.03, (z - 0.5) * 0.05, (a - 0.5) * 0.1); g.fillStyle = col.getStyle(); g.fillRect(x + 1.5, j * h + 1.5, w - 3, h - 3); const k = 158 + Math.floor(a * 22); b.fillStyle = `rgb(${k},${k},${k})`; b.fillRect(x + 1.5, j * h + 1.5, w - 3, h - 3); }
   for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, R = 30 + r() * 130, d = r() * 0.1; wrapped(S, x, y, R, (a, q) => { const l = g.createRadialGradient(a, q, 0, a, q, R); l.addColorStop(0, `rgba(58,50,40,${d})`); l.addColorStop(1, 'rgba(58,50,40,0)'); g.fillStyle = l; g.fillRect(a - R, q - R, R * 2, R * 2); }); }
   speckle(g, S, S, r, 26000, 0.09); return { map: toTexture(c), normalMap: normalFrom(bc, 1.1) };
+}
+
+// White mortar ribs over red-brown tiles, running down the slope (photo 03-02)
+export function ribbedRoof() {
+  const S = 512, r = rng(19), [c, g] = canvas(S), [bc, b] = canvas(S), n = 8, q = S / n; g.fillStyle = '#7c4538'; g.fillRect(0, 0, S, S); b.fillStyle = '#333'; b.fillRect(0, 0, S, S);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) { g.fillStyle = `rgba(${40 + r() * 60},${20 + r() * 20},16,${r() * 0.3})`; g.fillRect(i * q, j * S / 8, q, S / 8 - 3); }
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * q, l = b.createLinearGradient(x - q * 0.27, 0, x + q * 0.27, 0); l.addColorStop(0, '#444'); l.addColorStop(0.5, '#fff'); l.addColorStop(1, '#444'); b.fillStyle = l; b.fillRect(x - q * 0.27, 0, q * 0.54, S); g.fillStyle = '#ddd8cc'; g.fillRect(x - q * 0.27, 0, q * 0.54, S); }
+  speckle(g, S, S, r, 5000, 0.08); return { map: toTexture(c), normalMap: normalFrom(bc, 3) };
 }
 
 export function plaster(base, seed = 11) {
@@ -344,6 +359,124 @@ export function muralPanel(seed, w = 1024, h = 512) {
   return toTexture(c, { repeat: false });
 }
 
+// ---------- inside the ordination hall: full-height painted walls and the red ceiling. Layout and colours follow photos 17-01, 17-02 and 03-07; every scene is our own drawing. ----------
+function waves(g, x0, y0, w, h, s, back = '#77746a', line = '#d0c7ac') { // overlapping fish-scale waves with a curl in each
+  g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip(); g.fillStyle = back; g.fillRect(x0, y0, w, h); g.lineWidth = s * 0.07;
+  for (let j = 0; j * s * 0.5 < h + s; j++) for (let i = -1; i * s * 1.6 < w + s * 2; i++) { const x = x0 + i * s * 1.6 + (j % 2) * s * 0.8, y = y0 + j * s * 0.5; g.fillStyle = back; g.strokeStyle = line; for (const q of [1, 0.74, 0.48]) { g.beginPath(); g.ellipse(x, y + s * 0.35, s * 0.86 * q, s * 0.62 * q, 0, Math.PI, 0); if (q === 1) g.fill(); g.stroke(); } g.beginPath(); g.arc(x, y + s * 0.24, s * 0.12, 1, 6); g.stroke(); }
+  g.restore();
+}
+function bush(g, x, y, s, r) {
+  for (let i = 0; i < 12; i++) { g.fillStyle = `hsl(${120 + r() * 40},${18 + r() * 14}%,${7 + r() * 7}%)`; g.beginPath(); g.arc(x + (r() - 0.5) * s * 2, y - r() * s * 1.2, s * (0.3 + r() * 0.25), 0, 7); g.fill(); }
+  for (let i = 0; i < 46; i++) { const a = r() * 6.3, q = Math.sqrt(r()) * s; g.fillStyle = `hsla(${85 + r() * 50},${22 + r() * 18}%,${20 + r() * 20}%,.75)`; g.beginPath(); g.ellipse(x + Math.cos(a) * q * 1.1, y - s * 0.6 + Math.sin(a) * q * 0.75, s * 0.075, s * 0.04, r() * 3, 0, 7); g.fill(); }
+}
+function rock(g, x, y, w, h, r) { // craggy pillar standing on y
+  g.fillStyle = '#17150f'; g.beginPath(); g.moveTo(x - w * 0.75, y - h); for (let i = 1; i <= 8; i++) g.lineTo(x - w * (0.34 + 0.4 * Math.pow(1 - i / 8, 3) + r() * 0.1), y - h + h * i / 8); for (let i = 8; i >= 0; i--) g.lineTo(x + w * (0.34 + 0.4 * Math.pow(1 - i / 8, 3) + r() * 0.1), y - h + h * i / 8); g.closePath(); g.fill();
+  for (let i = 0; i < 26; i++) { const px = x + (r() - 0.5) * w * 0.7, py = y - h * (0.05 + r() * 0.85); g.strokeStyle = `rgba(${120 + r() * 60},${96 + r() * 40},${66 + r() * 30},${0.18 + r() * 0.3})`; g.lineWidth = 1 + r() * 3; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + (r() - 0.5) * 14, py + h * 0.05, px + (r() - 0.5) * 10, py + h * 0.12); g.stroke(); }
+}
+function goldSeated(g, x, y, s, skin = '#e6bd5c') { // small seated figure with a pointed crown
+  g.fillStyle = skin; g.beginPath(); g.ellipse(x, y - s * 0.12, s * 0.42, s * 0.13, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - s * 0.2, y - s * 0.6); g.lineTo(x + s * 0.2, y - s * 0.6); g.lineTo(x + s * 0.12, y - s * 0.12); g.lineTo(x - s * 0.12, y - s * 0.12); g.fill();
+  g.beginPath(); g.arc(x, y - s * 0.74, s * 0.11, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - s * 0.1, y - s * 0.8); g.lineTo(x, y - s * 1.12); g.lineTo(x + s * 0.1, y - s * 0.8); g.fill(); g.strokeStyle = '#6b3a16'; g.lineWidth = Math.max(1, s * 0.03); g.beginPath(); g.moveTo(x - s * 0.2, y - s * 0.55); g.lineTo(x - s * 0.3, y - s * 0.28); g.lineTo(x, y - s * 0.24); g.stroke();
+}
+function shrine(g, x, y, s, inner = '#a32c1c') { // gilded pavilion, open front, three spired gables
+  const G = '#cf9d3f', D = '#7a5320'; g.fillStyle = G; for (const [w, h, o] of [[1.25, 0.12, 0], [1.1, 0.12, 0.12], [0.98, 0.1, 0.24]]) g.fillRect(x - s * w / 2, y - s * (o + h), s * w, s * h); g.strokeStyle = D; g.lineWidth = Math.max(1, s * 0.018); for (const o of [0.12, 0.24]) { g.beginPath(); g.moveTo(x - s * 0.6, y - s * o); g.lineTo(x + s * 0.6, y - s * o); g.stroke(); }
+  g.fillStyle = inner; g.fillRect(x - s * 0.44, y - s * 1.25, s * 0.88, s * 0.92); goldSeated(g, x, y - s * 0.36, s * 0.5, '#efe2c0');
+  g.fillStyle = G; for (const q of [-0.44, -0.2, 0.2, 0.44]) g.fillRect(x + s * q - s * 0.025, y - s * 1.25, s * 0.05, s * 0.92);
+  for (const [q, h, w] of [[-0.32, 0.62, 0.42], [0.32, 0.62, 0.42], [0, 1.0, 0.56]]) for (const [k, c] of [[1, G], [0.72, '#2c5a46'], [0.46, G]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x + s * (q - w * k / 2), y - s * 1.22); g.quadraticCurveTo(x + s * (q - w * k * 0.12), y - s * (1.22 + h * k * 0.35), x + s * q, y - s * (1.22 + h * k)); g.quadraticCurveTo(x + s * (q + w * k * 0.12), y - s * (1.22 + h * k * 0.35), x + s * (q + w * k / 2), y - s * 1.22); g.fill(); }
+}
+function elephant(g, x, y, s, d) {
+  g.save(); g.translate(x, y); g.scale(s * d, s); g.fillStyle = '#8f8a80'; for (const q of [-26, -14, 10, 22]) g.fillRect(q, -30, 9, 30); g.beginPath(); g.ellipse(0, -42, 34, 21, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(36, -52, 14, 15, 0, 0, 7); g.fill(); g.strokeStyle = '#8f8a80'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(47, -48); g.quadraticCurveTo(56, -26, 50, -10); g.stroke(); g.strokeStyle = '#efe6cf'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(46, -42); g.quadraticCurveTo(58, -40, 62, -47); g.stroke(); g.fillStyle = '#767067'; g.beginPath(); g.ellipse(29, -52, 8, 12, 0.3, 0, 7); g.fill();
+  g.fillStyle = '#a12e25'; g.fillRect(-20, -62, 40, 20); g.fillStyle = '#e0b04a'; g.fillRect(-20, -46, 40, 3); g.fillRect(-12, -72, 24, 10); g.fillRect(-12, -98, 2, 28); g.fillRect(10, -98, 2, 28); g.beginPath(); g.moveTo(-17, -96); g.lineTo(0, -120); g.lineTo(17, -96); g.fill(); g.restore(); goldSeated(g, x, y - 70 * s, 26 * s, '#efe2c0');
+}
+function barge(g, x, y, s, d, r) {
+  g.save(); g.translate(x, y); g.scale(s * d, s); g.fillStyle = ['#7d241a', '#1f4c40', '#2b2620'][Math.floor(r() * 3)]; g.beginPath(); g.moveTo(-150, -26); g.quadraticCurveTo(-130, 4, -90, 6); g.lineTo(90, 6); g.quadraticCurveTo(140, 2, 158, -62); g.quadraticCurveTo(136, -14, 88, -10); g.lineTo(-96, -10); g.quadraticCurveTo(-130, -12, -150, -26); g.fill(); g.strokeStyle = '#e0b04a'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#d9a640'; g.beginPath(); g.arc(158, -66, 8, 0, 7); g.fill(); g.fillStyle = '#8c2a1e'; g.fillRect(-20, -44, 40, 34); g.fillStyle = '#e0b04a'; g.beginPath(); g.moveTo(-28, -42); g.quadraticCurveTo(-6, -50, 0, -84); g.quadraticCurveTo(6, -50, 28, -42); g.fill();
+  for (let i = -8; i <= 8; i++) { if (Math.abs(i) < 3) continue; const q = i * 11; g.fillStyle = '#a8322a'; g.fillRect(q - 3, -24, 7, 14); g.fillStyle = '#d8b27a'; g.beginPath(); g.arc(q, -28, 4, 0, 7); g.fill(); g.strokeStyle = '#d9a640'; g.lineWidth = 2; g.beginPath(); g.moveTo(q, -18); g.lineTo(q + 12, 14); g.stroke(); } g.restore();
+}
+function land(g, x0, y0, w, h, r, n = 30) { // dark wooded hills, ridge behind ridge, with crags, scrub and clearings
+  const q = g.createLinearGradient(0, y0, 0, y0 + h); q.addColorStop(0, '#2b3d38'); q.addColorStop(0.5, '#1f2a20'); q.addColorStop(1, '#4a3a24'); g.fillStyle = q; g.fillRect(x0, y0, w, h);
+  g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+  for (let l = 0; l < 6; l++) { const y = y0 + h * (0.14 + l * 0.145), a = r() * 9, Y = (x) => y - Math.abs(Math.sin(x * 0.007 * (1 + l * 0.13) + a)) * h * 0.12 - Math.sin(x * 0.034 + a) * h * 0.016;
+    const c = g.createLinearGradient(0, y - h * 0.13, 0, y + h * 0.12), T = [['#5b7562', '#22332a'], ['#4c6248', '#1c281e'], ['#5a6238', '#23281a'], ['#75643a', '#2c2617'], ['#5d6b3c', '#262b1b'], ['#80683f', '#3c2f1c']][l]; c.addColorStop(0, T[0]); c.addColorStop(1, T[1]); g.fillStyle = c; g.beginPath(); g.moveTo(x0, y0 + h); for (let x = 0; x <= w; x += 12) g.lineTo(x0 + x, Y(x)); g.lineTo(x0 + w, y0 + h); g.fill();
+    for (let i = 0; i < n * 0.55; i++) { const x = r() * w; bush(g, x0 + x, Y(x) + 6 + r() * h * 0.05, 11 + r() * 15 + l * 3, r); }
+    for (let i = 0; i < 3; i++) if (r() < 0.6) { const x = r() * w; rock(g, x0 + x, Y(x) + h * 0.05, 34 + r() * 46, h * (0.07 + r() * 0.08), r); }
+    for (let i = 0; i < n * 2; i++) { const x = r() * w, v = Y(x) + r() * h * 0.12; g.strokeStyle = `rgba(${170 + r() * 40},${150 + r() * 40},${95},${0.1 + r() * 0.2})`; g.lineWidth = 1 + r() * 1.5; g.beginPath(); g.moveTo(x0 + x, v); g.quadraticCurveTo(x0 + x + 8, v - 9, x0 + x + 20, v - 2); g.stroke(); }
+  } g.restore();
+}
+function river(g, x, y, w, h, s, back, line) { g.save(); g.beginPath(); g.moveTo(x, y + h * 0.5); g.bezierCurveTo(x + w * 0.2, y - h * 0.1, x + w * 0.35, y + h * 0.35, x + w * 0.55, y + h * 0.1); g.bezierCurveTo(x + w * 0.75, y - h * 0.1, x + w * 0.9, y + h * 0.2, x + w, y + h * 0.45); g.bezierCurveTo(x + w * 0.85, y + h * 0.7, x + w * 0.7, y + h * 0.75, x + w * 0.5, y + h * 0.85); g.bezierCurveTo(x + w * 0.3, y + h * 1.1, x + w * 0.15, y + h * 0.95, x, y + h * 0.5); g.clip(); waves(g, x, y - h * 0.1, w, h * 1.2, s, back, line); g.restore(); }
+function person(g, x, y, s, skin, cloth, d, pose) { // standing, kneeling or bearing a standard
+  g.save(); g.translate(x, y); g.scale(s * d, s); g.lineCap = g.lineJoin = 'round'; const k = pose === 1 ? 15 : 0; const limb = (P, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0], p[1] + k)); g.stroke(); };
+  if (k) limb([[0, -28], [9, -20], [-7, -16]], 8, cloth); else { limb([[-1, -27], [-4, -13], [-4, 0]], 5, cloth); limb([[1, -27], [4, -14], [6, 0]], 5, cloth); } limb([[0, -47], [0, -28]], 9, pose === 2 ? '#e9dfc2' : skin); limb([[-1, -29], [1, -25]], 11, cloth);
+  if (pose === 2) { limb([[2, -45], [12, -40]], 3, skin); limb([[12, 0], [12, -88]], 1.6, '#c99a3e'); g.fillStyle = '#c23a2a'; g.beginPath(); g.moveTo(12, -88); g.lineTo(30, -80); g.lineTo(12, -70); g.fill(); } else { limb([[2, -45], [9, -38], [6, -47]], 3, skin); limb([[-2, -45], [-7, -36], [2, -34]], 3, skin); }
+  g.fillStyle = skin; g.beginPath(); g.arc(1, -54 + k, 5, 0, 7); g.fill(); g.fillStyle = d > 0 ? '#1a1410' : '#ddb14e'; g.beginPath(); g.moveTo(-5, -55 + k); g.quadraticCurveTo(-4, -61 + k, 1, d > 0 ? -61 + k : -72 + k); g.quadraticCurveTo(6, -61 + k, 6, -56 + k); g.fill(); g.strokeStyle = '#ddb14e'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-4, -45 + k); g.lineTo(5, -45 + k); g.stroke(); g.restore();
+}
+function rampart(g, x, y, w, s) { g.fillStyle = '#d9cfb2'; g.fillRect(x, y - s, w, s); g.fillStyle = '#a89b7c'; g.fillRect(x, y - s * 0.24, w, s * 0.24); g.fillStyle = '#d9cfb2'; for (let i = 0; i < w; i += s * 0.5) { g.beginPath(); g.moveTo(x + i, y - s); g.lineTo(x + i + s * 0.17, y - s * 1.35); g.lineTo(x + i + s * 0.34, y - s); g.fill(); } g.strokeStyle = '#7b6d50'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - s * 0.86); g.lineTo(x + w, y - s * 0.86); g.stroke(); }
+const SKIN = ['#d8b27a', '#e9d8b4', '#c79a62', '#efe6d2'], CLOTH = ['#a12e25', '#2f5f7c', '#6e3b84', '#c6803a', '#1f6d55', '#d8c9a0'];
+const crowd = (g, x0, x1, y0, y1, n, s, r) => { const P = Array.from({ length: n }, () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)]).sort((a, b) => a[1] - b[1]); for (const [x, y] of P) person(g, x, y, s * (0.85 + r() * 0.25), SKIN[Math.floor(r() * 4)], CLOTH[Math.floor(r() * 6)], r() < 0.5 ? 1 : -1, r() < 0.45 ? 1 : 0); };
+// Small groups sitting or standing together, as in the old paintings, instead of an even scatter.
+const groups = (g, x0, x1, y0, y1, n, s, r) => { for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), y = y0 + r() * (y1 - y0), k = 3 + Math.floor(r() * 5); crowd(g, x - k * 13 * s, x + k * 13 * s, y - 10, y + 10, k, s, r); } };
+const march = (g, x0, x1, y, step, s, r) => { for (let x = x0; x < x1; x += step * (0.9 + r() * 0.2)) person(g, x, y + r() * 4, s, SKIN[Math.floor(r() * 3)], ['#a12e25', '#2f5f7c', '#1f6d55'][Math.floor(x / 420) % 3], 1, r() < 0.3 ? 2 : 0); };
+const border = (g, x, y, w, h) => { g.fillStyle = '#7a1f16'; g.fillRect(x, y, w, h); g.fillStyle = '#d3a044'; g.fillRect(x, y, w, h * 0.12); g.fillRect(x, y + h * 0.88, w, h * 0.12); const n = Math.round(w / h * 1.3), q = w / n; for (let i = 0; i < n; i++) { const cx = x + (i + 0.5) * q, cy = y + h / 2; g.beginPath(); g.moveTo(cx - q * 0.36, cy); g.lineTo(cx, cy - h * 0.3); g.lineTo(cx + q * 0.36, cy); g.lineTo(cx, cy + h * 0.3); g.fill(); } };
+const aged = (g, w, h, r) => { for (let i = 0; i < 40; i++) { const x = r() * w, y = r() * h, q = 60 + r() * 240, a = g.createRadialGradient(x, y, 0, x, y, q); a.addColorStop(0, `rgba(12,9,6,${0.05 + r() * 0.13})`); a.addColorStop(1, 'rgba(12,9,6,0)'); g.fillStyle = a; g.fillRect(x - q, y - q, q * 2, q * 2); } speckle(g, w, h, r, 9000, 0.07); };
+
+// One 10 m bay of a long wall (9.4 m high, two windows): processions below the sills, birth stories between the windows, framed pictures over them and the life of the Buddha above.
+export function hallMural(seed, water) {
+  const w = 2048, h = 1920, r = rng(seed * 733 + 11), rnd = r, [c, g] = canvas(w, h), Y = (m) => h - m * 204.25;
+  g.fillStyle = '#8c2417'; g.fillRect(0, 0, w, h); // the red upper sky
+  for (let i = 0; i < 26; i++) { const x = r() * w, y = r() * Y(8.1), s = 16 + r() * 20; g.strokeStyle = 'rgba(222,170,90,.5)'; g.lineWidth = 3; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + k * s * 0.9, y, s * (0.8 - k * 0.15), Math.PI, 0); g.stroke(); } }
+  for (let i = 0; i < 7; i++) { const x = (i + 0.5) * w / 7, y = Y(8.42); goldSeated(g, x, y, 96); g.strokeStyle = '#d9a640'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 58, y); g.quadraticCurveTo(x - 66, y - 90, x, y - 138); g.quadraticCurveTo(x + 66, y - 90, x + 58, y); g.stroke(); }
+  border(g, 0, Y(8.3), w, 34);
+  land(g, 0, Y(8.13), w, Y(4.95) - Y(8.13), r, 46); river(g, w * (0.02 + r() * 0.5), Y(5.95), w * 0.46, 170, 30);
+  for (let i = 0; i < 4; i++) { const x = w * (0.12 + i * 0.26 + (r() - 0.5) * 0.06), y = Y(5.62 + (i % 2) * 0.75), k = 1.45 + r() * 0.35; paintPalace(g, x - 70 * k, y - 4, k * 0.62, r); paintPalace(g, x + 70 * k, y - 4, k * 0.62, r); paintPalace(g, x, y, k, r); rampart(g, x - 118 * k, y + 14, 236 * k, 26); }
+  { const x = w * (0.3 + r() * 0.34), y = Y(5.55); bush(g, x, y - 170, 90, r); g.fillStyle = '#b98a35'; g.fillRect(x - 70, y, 140, 30); g.strokeStyle = '#e8c067'; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y - 78, 78, 104, 0, 0, 7); g.fillStyle = '#5c1710'; g.fill(); g.stroke(); goldSeated(g, x, y, 162); groups(g, x - 260, x + 260, y + 26, y + 60, 7, 0.86, r); }
+  for (let i = 0; i < 4; i++) shrine(g, w * (0.05 + i * 0.3 + r() * 0.06), Y(7.05 + r() * 0.35), 80 + r() * 20); groups(g, 60, w - 60, Y(6.5), Y(5.08), 26, 0.82, r);
+  border(g, 0, Y(4.98), w, 40); land(g, 0, Y(4.78), w, Y(1.32) - Y(4.78), r, 44); river(g, w / 2 - 330, Y(2.05), 660, 120, 24);
+  for (const x of [w / 2, 0, w]) { const mid = x === w / 2, r = mid ? rnd : rng(31); if (!mid) for (const [m, k] of [[5.1, 26], [1.4, 22]]) for (let i = 0; i < k; i++) bush(g, x + (r() - 0.5) * 90, Y(m + 0.1 + r() * 2.85), 26 + r() * 26, r); // the edges are the same in every bay, so that neighbours join
+    const X = x + (mid ? (r() - 0.5) * 60 : 0), y = Y(2.75 + r() * 0.3); paintPalace(g, X - 100, y - 4, 1, r); paintPalace(g, X + 100, y - 4, 1, r); paintPalace(g, X, y, 1.55, r); rampart(g, X - 190, y + 14, 380, 26); shrine(g, x + (r() < 0.5 ? -1 : 1) * 150, Y(4.02), 84); groups(g, x - 270, x + 270, y + 40, Y(1.42), 13, 0.84, r); }
+  for (const x of [w / 4, w * 3 / 4]) for (let k = -1; k <= 1; k++) { const X = x + k * 112, y = Y(4.72); g.fillStyle = '#c99a3e'; g.fillRect(X - 50, y, 100, 138); g.fillStyle = '#e9c878'; g.fillRect(X - 43, y + 7, 86, 124); g.fillStyle = ['#27465a', '#3c5a3a', '#5a2a22'][k + 1]; g.fillRect(X - 36, y + 14, 72, 110); g.fillStyle = 'rgba(240,220,170,.25)'; g.beginPath(); g.arc(X, y + 58, 26, 0, 7); g.fill(); goldSeated(g, X, y + 116, 66); }
+  border(g, 0, Y(1.32), w, 36); const y0 = Y(1.14), y1 = Y(0.2);
+  if (water) { waves(g, 0, y0, w, y1 - y0, 30, '#26454c', '#8fb0a8'); for (let i = 0; i < 6; i++) barge(g, w * (i + 0.5) / 6 + (i % 2) * 40 - 20, y0 + (i % 2 ? 150 : 92), 0.92, 1, r); } else {
+    const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#5b5130'); q.addColorStop(1, '#8a6a3a'); g.fillStyle = q; g.fillRect(0, y0, w, y1 - y0); for (let i = 0; i < 9; i++) bush(g, r() * w, y0 + 44, 26, r); march(g, 0, w, y0 + 84, 34, 0.8, r); for (let i = 0; i < 4; i++) elephant(g, w * (i + 0.5) / 4, y1 - 34, 1.05, 1); march(g, 10, w, y1 - 8, 30, 0.9, r);
+  }
+  g.fillStyle = '#3a120d'; g.fillRect(0, Y(0.2), w, h); g.fillStyle = '#c99a3e'; g.fillRect(0, Y(0.2), w, 6); aged(g, w, h, r); return toTexture(c);
+}
+// Wall behind the altar: the three worlds. Red heaven, gilded palaces on rock pillars in rising rows, the ocean and the dark Himavanta forest (photos 17-01, 17-02).
+export function heavenMural() {
+  const w = 2048, h = 1400, r = rng(4242), [c, g] = canvas(w, h); g.fillStyle = '#9c2b1a'; g.fillRect(0, 0, w, h);
+  { const q = g.createRadialGradient(w / 2, h * 0.2, 0, w / 2, h * 0.2, w * 0.3); q.addColorStop(0, 'rgba(214,92,40,.8)'); q.addColorStop(1, 'rgba(214,92,40,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.5); }
+  g.save(); g.beginPath(); g.moveTo(0, h * 0.42); g.quadraticCurveTo(w * 0.28, h * 0.36, w / 2, h * 0.17); g.quadraticCurveTo(w * 0.72, h * 0.36, w, h * 0.42); g.lineTo(w, h * 0.8); g.lineTo(0, h * 0.8); g.clip(); waves(g, 0, h * 0.12, w, h * 0.7, 40, '#6d6a60', '#cfc6ab'); g.restore();
+  for (let i = -9; i <= 9; i++) { const x = w / 2 + i * w * 0.054, t = Math.abs(i) / 9, y = h * (0.15 + 0.17 * t), H = h * (0.17 - 0.03 * t); rock(g, x, y + H, 62, H, r); shrine(g, x, y + 8, 78 - t * 14, '#2b0f0b'); }
+  for (let i = 0; i < 18; i++) { const x = r() * w, y = h * (0.03 + r() * 0.06); g.strokeStyle = 'rgba(226,170,92,.45)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 18, Math.PI, 0); g.arc(x + 22, y, 12, Math.PI, 0); g.stroke(); }
+  g.save(); g.beginPath(); g.moveTo(0, h * 0.6); for (let x = 0; x <= w; x += 32) g.lineTo(x, h * (0.56 - 0.13 * Math.exp(-(((x - w / 2) / (w * 0.27)) ** 2)) + 0.025 * Math.sin(x * 0.013) + r() * 0.012)); g.lineTo(w, h); g.lineTo(0, h); g.clip(); land(g, 0, h * 0.4, w, h * 0.6, r, 110); g.restore();
+  for (const [x, y, H] of [[0.1, 0.78, 0.2], [0.24, 0.7, 0.18], [0.8, 0.72, 0.2], [0.93, 0.8, 0.22]]) rock(g, w * x, h * y, 120, h * H, r);
+  waves(g, 0, h * 0.74, w * 0.2, h * 0.09, 34, '#4b4f48', '#a9a48e'); waves(g, w * 0.72, h * 0.64, w * 0.28, h * 0.1, 34, '#4b4f48', '#a9a48e'); for (let i = 0; i < 50; i++) bush(g, r() * w, h * (0.6 + r() * 0.4), 24 + r() * 26, r);
+  for (const [x, y] of [[0.3, 0.62], [0.39, 0.57], [0.61, 0.57], [0.7, 0.62], [0.36, 0.75], [0.64, 0.75], [0.16, 0.86], [0.23, 0.79], [0.77, 0.8], [0.86, 0.88], [0.08, 0.68], [0.92, 0.67]]) shrine(g, w * x, h * y, 84); groups(g, 0, w, h * 0.66, h * 0.97, 24, 0.6, r);
+  aged(g, w, h, r); return toTexture(c);
+}
+// Wall above the entrance: the defeat of Mara, with the Earth Goddess wringing the flood from her hair.
+export function maraMural() {
+  const w = 2048, h = 1400, r = rng(911), [c, g] = canvas(w, h), X = w / 2; g.fillStyle = '#7f2116'; g.fillRect(0, 0, w, h); land(g, 0, h * 0.1, w, h * 0.9, r, 40);
+  g.fillStyle = '#8c2417'; g.fillRect(0, 0, w, h * 0.12); border(g, 0, h * 0.12, w, 30); waves(g, X + 120, h * 0.3, w / 2 - 120, h * 0.36, 40, '#2c4b50', '#a9c2b4');
+  const foe = ['#2f8f5b', '#3a5fa0', '#a63d32', '#6e4f8c', '#c79a62']; for (const [a, b, n] of [[30, X - 200, 52], [X + 220, w - 30, 40]]) { const P = Array.from({ length: n }, () => [a + r() * (b - a), h * (0.27 + r() * 0.38)]).sort((p, q) => p[1] - q[1]); for (const [x, y] of P) paintFigure(g, x, y, 1.3 + r() * 0.4, foe[Math.floor(r() * 5)], CLOTH[Math.floor(r() * 6)], x < X ? 1 : -1, ['bow', 'sword', null][Math.floor(r() * 3)]); }
+  elephant(g, X - 430, h * 0.56, 3, 1); elephant(g, X + 520, h * 0.6, 2.4, 1);
+  g.fillStyle = '#b98a35'; for (const [q, a] of [[250, 0], [210, 30], [170, 60]]) g.fillRect(X - q / 2, h * 0.44 - a, q, 34); bush(g, X, h * 0.24, 150, r); g.fillStyle = '#5c1710'; g.strokeStyle = '#e8c067'; g.lineWidth = 10; g.beginPath(); g.ellipse(X, h * 0.44 - 190, 128, 170, 0, 0, 7); g.fill(); g.stroke(); goldSeated(g, X, h * 0.44 - 58, 260);
+  paintFigure(g, X, h * 0.62, 2.7, '#efe2c0', '#1f6d55', 1, null); g.strokeStyle = '#1a1512'; g.lineWidth = 12; g.beginPath(); g.moveTo(X + 4, h * 0.62 - 160); g.quadraticCurveTo(X + 90, h * 0.62 - 150, X + 150, h * 0.62 - 40); g.stroke();
+  groups(g, 0, w, h * 0.74, h * 0.97, 26, 0.95, r); aged(g, w, h, r); return toTexture(c);
+}
+// Red ground covered with a fine gold lattice of flowers: beams, porch ceiling.
+const lattice = (g, w, h, q) => { g.fillStyle = '#7a1a16'; g.fillRect(0, 0, w, h); for (let j = 0; j <= h / q; j++) for (let i = 0; i <= w / q; i++) { const x = i * q, y = j * q; g.fillStyle = '#d2a04a'; if ((i + j) % 2) { for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; g.beginPath(); g.ellipse(x + Math.cos(a) * q * 0.2, y + Math.sin(a) * q * 0.2, q * 0.17, q * 0.09, a, 0, 7); g.fill(); } } else { g.beginPath(); g.arc(x, y, q * 0.1, 0, 7); g.fill(); g.strokeStyle = 'rgba(210,160,74,.75)'; g.lineWidth = q * 0.06; g.beginPath(); g.moveTo(x - q * 0.42, y); g.lineTo(x, y - q * 0.42); g.lineTo(x + q * 0.42, y); g.lineTo(x, y + q * 0.42); g.closePath(); g.stroke(); } } };
+export function redGold() { const S = 512, [c, g] = canvas(S); lattice(g, S, S, 32); return { map: toTexture(c) }; }
+// Ceiling bay: stepped gold frame around a large lotus star and a ring of smaller ones (photo 03-07).
+export function ceilingBay() {
+  const w = 1024, h = 640, [c, g] = canvas(w, h), [, b] = canvas(w, h); lattice(g, w, h, 20);
+  const step = (o) => { const a = 58 + o, d = 58; g.beginPath(); const P = [[a + 2 * d, a - 10], [w - a - 2 * d, a - 10], [w - a - 2 * d, a + d - 10], [w - a - d, a + d - 10], [w - a - d, a + 2 * d - 10], [w - a, a + 2 * d - 10], [w - a, h - a - 2 * d + 10], [w - a - d, h - a - 2 * d + 10], [w - a - d, h - a - d + 10], [w - a - 2 * d, h - a - d + 10], [w - a - 2 * d, h - a + 10], [a + 2 * d, h - a + 10], [a + 2 * d, h - a - d + 10], [a + d, h - a - d + 10], [a + d, h - a - 2 * d + 10], [a, h - a - 2 * d + 10], [a, a + 2 * d - 10], [a + d, a + 2 * d - 10], [a + d, a + d - 10], [a + 2 * d, a + d - 10]]; P.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.closePath(); g.stroke(); };
+  g.strokeStyle = '#5a3a14'; g.lineWidth = 24; step(0); g.strokeStyle = '#dcae52'; g.lineWidth = 15; step(0); g.strokeStyle = '#fff0b8'; g.lineWidth = 3; step(-4);
+  const star = (x, y, q) => { g.fillStyle = 'rgba(20,4,2,.45)'; g.beginPath(); g.arc(x + 4, y + 6, q, 0, 7); g.fill(); flower(g, b, x, y, q, 16, '#c8923a', '#f6dc92'); flower(g, b, x, y, q * 0.6, 12, '#f0c868', '#a86c22', 0.2); };
+  star(w / 2, h / 2, 74); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; star(w / 2 + Math.cos(a) * 270, h / 2 + Math.sin(a) * 168, 31); } for (const [x, y] of [[40, 40], [w - 40, 40], [40, h - 40], [w - 40, h - 40]]) star(x, y, 24);
+  return { map: toTexture(c) };
+}
+// Black lacquer with gold leaf: the inner faces of doors and shutters.
+export function lacquer() { const S = 512, r = rng(77), [c, g] = canvas(S); g.fillStyle = '#17100c'; g.fillRect(0, 0, S, S); g.strokeStyle = '#c4933d'; g.fillStyle = '#d2a24a'; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const x = (i + 0.5) * S / 6, y = (j + 0.5) * S / 6; for (let k = 0; k < 6; k++) { const a = k * 1.047 + (i + j) % 2 * 0.5; g.beginPath(); g.ellipse(x + Math.cos(a) * 17, y + Math.sin(a) * 17, 13, 5, a, 0, 7); g.fill(); } g.lineWidth = 3; g.beginPath(); g.moveTo(x - S / 12, y - S / 12); g.bezierCurveTo(x - 10, y - 46, x + 10, y + 46, x + S / 12, y + S / 12); g.stroke(); } speckle(g, S, S, r, 2500, 0.1); return { map: toTexture(c) }; }
+
 export function windows() {
   const S = 128, [c, g] = canvas(S), r = rng(31);
   g.fillStyle = '#c3c7ca'; g.fillRect(0, 0, S, S);
@@ -374,3 +507,4 @@ export function asphalt() { // u runs along the road, v across it
   const S = 512, [c, g] = canvas(S), r = rng(17); g.fillStyle = '#58575a'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '30,30,32' : '130,126,120'},${r() * 0.14})`; g.fillRect(r() * S, r() * S, 40 + r() * 200, 10 + r() * 60); } speckle(g, S, S, r, 20000, 0.12); return { map: toTexture(c) };
 }
+const PAINT = { porcelainBands, porcelainChains, porcelainLace, ogiveNet, pillarGlass, goldCourses, glassMosaic, goldRelief, paving, ribbedRoof, plaster, grass, waterNormal, ceilingStars, muralPanel, hallMural, heavenMural, maraMural, redGold, ceilingBay, lacquer, windows, facade, concrete, asphalt, roofTiles: (c, seed) => roofTiles(c, seed, 'map'), tileRelief: () => roofTiles('#888888', 7, 'relief') };

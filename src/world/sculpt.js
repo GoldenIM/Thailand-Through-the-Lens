@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { grain } from '../core/quality.js';
 
 /* Signed-distance sculpting: statues are described as blended primitives and
  * meshed with surface nets, giving organic forms without any model files.
@@ -63,6 +64,7 @@ export function field(prims) {
 const baked = new Map();
 export const bakery = { log: null, put: (list) => { for (const [k, a] of list) baked.set(k, a); } };
 export function meshField(f, res = 70) {
+  res = grain(res);
   const key = f.key ? f.key + res : f.prims ? res + JSON.stringify(f.prims) : null, a = (key && baked.get(key)) || meshArrays(f, res); if (key && bakery.log) bakery.log.push([key, a]); baked.delete(key);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(a.nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(a.uv, 2)); g.setIndex(new THREE.BufferAttribute(a.idx, 1));
   g.userData.parts = a.parts; g.userData.ao = a.ao; return g;

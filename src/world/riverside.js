@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
-import * as T from './textures.js';
+import { T } from './painter.js';
 import { MeshBVH } from 'three-mesh-bvh';
 import { litAtNight } from '../core/night.js';
 import { FRAMES } from '../core/atlas.js';
@@ -22,11 +22,10 @@ function materials() {
   if (mats) return mats; const M = K.materials();
   const tex = (t, u, v = u) => { for (const k of ['map', 'normalMap']) t[k]?.repeat.set(1 / u, 1 / v); return t; };
   const std = (t, o, kind) => litAtNight(new THREE.MeshStandardMaterial({ roughness: 0.9, ...t, ...o }), kind);
-  mats = {
-    ...M,
+  mats = Object.assign(Object.create(M), {
     facade: std(tex(T.facade(), 14, 13.2), { vertexColors: true }, 'facade'), top: std(tex(T.concrete(), 9), { vertexColors: true }, 'far'), tiles: std(tex(T.roofTiles('#9a8a80'), 3.2), { vertexColors: true, roughness: 0.75 }, 'far'),
     street: std(tex(T.concrete('#9d978b', 5), 18), {}, 'far'), asphalt: std(tex(T.asphalt(), 12), {}, 'road'), lawn: std(tex(T.grass(), 9), {}, 'far'),
-  };
+  });
   for (const [k, m] of Object.entries(mats)) m.name ||= k;
   return mats;
 }
@@ -169,7 +168,7 @@ function traffic(group, ticks) {
   ticks.push((dt, t) => { q = (q + dt / 34) % 2; const u = q < 1 ? q : 2 - q, e = THREE.MathUtils.smootherstep(Math.min(1, u * 1.25), 0, 1); f.position.lerpVectors(A, B, e).setY(WATER + 0.1 + Math.sin(t * 1.4) * 0.05); f.rotation.y = q < 1 ? 1.4 : 1.4 + Math.PI; });
 }
 
-export function buildRiverside(engine) {
+export function* buildRiverside(engine) { // a generator: it pauses between pieces, see paced()
   const M = materials(), b = new K.Builder(), t = new Tiles(), solid = []; b.plain = true; b.m = M; b.spawn = { pos: [0, 0, 0] };
   // land on both banks, embankment walls and the river between them
   const land = (P) => { const g = flat(P, GROUND), u = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, p.getX(i), p.getZ(i)); const m = new THREE.Mesh(g, M.street); m.receiveShadow = true; m.name = 'land'; b.group.add(m); const c = new THREE.BufferGeometry(); c.setAttribute('position', g.toNonIndexed().attributes.position); solid.push(c); };
@@ -179,11 +178,11 @@ export function buildRiverside(engine) {
     b.at((a[0] + c[0]) / 2, 0, (a[1] + c[1]) / 2, g, 1, () => { b.box(l + 0.7, 4.2, 0.9, 'stone', 0, -4.4, 0, { collide: false }); b.box(l + 0.8, 0.28, 1.2, 'ivory', 0, -0.32, 0, { collide: false }); });
   }
   b.group.add(engine.water(7200, 7200, 0, WATER, 0));
-  // streets, parks, buildings
+  yield; // streets, parks, buildings
   for (const r of DATA.roads) ribbon(t, 'asphalt', pairs(r, 1), r[0], GROUND + 0.05);
   const parks = DATA.parks.map((p) => pairs(p)); for (const P of parks) if (Math.hypot(P[0][0] + 8, P[0][1] - 7) > 150) { const g = flat(P, GROUND + 0.09).toNonIndexed(), q = g.attributes.position; for (let i = 0; i < q.count; i += 3) { const V = [0, 1, 2].map((k) => [q.getX(i + k), q.getY(i + k), q.getZ(i + k)]); t.tri('lawn', P[0][0], P[0][1], V, V.map((v) => [v[0], v[2]])); } }
-  for (const h of DATA.b) if (h[0]) thai(b, h[1] / 2, h[2] / 2, THREE.MathUtils.degToRad(h[3] / 10), h[4] / 2, h[5] / 2); else house(t, pairs(h, 2), h[1]);
-  landmarks(b);
+  let halls = 0; for (const h of DATA.b) if (h[0]) { if (++halls % 12 === 0) yield; thai(b, h[1] / 2, h[2] / 2, THREE.MathUtils.degToRad(h[3] / 10), h[4] / 2, h[5] / 2); } else house(t, pairs(h, 2), h[1]);
+  yield; landmarks(b); yield;
   // beyond the mapped area: more low roofs, then towers in the haze
   let s = 77; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 2600; i++) {
@@ -191,7 +190,7 @@ export function buildRiverside(engine) {
     if (!onLand(x - 24, z - 24) || !onLand(x + 24, z + 24) || !onLand(x + 24, z - 24) || !onLand(x - 24, z + 24)) continue;
     const q = Math.round(r() * 3) * 0.4, c = Math.cos(q), n = Math.sin(q); house(t, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + (u * w * c - v * l * n) / 2, z + (u * w * n + v * l * c) / 2]), w * l);
   }
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  yield; const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   for (let i = 0; i < 190; i++) { const a = i < 120 ? 0.1 + r() * 1.25 : r() * 6.283, d = 1500 + r() * 1500, x = 200 + Math.cos(a) * d, z = -450 + Math.sin(a) * d; if (!onLand(x, z)) continue; b.instance('tower' + i % 3, box, 'city', { x, y: GROUND, z, ry: r(), s: [16 + r() * 18, 28 + Math.pow(r(), 2.2) * (a < 1.4 ? 190 : 70), 16 + r() * 16], shadow: false }); }
   // trees: along the banks, the palace lawns, streets and parks
   const plant = (x, z, k = 1) => { if (onLand(x, z) && !b.taken?.(x, z)) K.tree(b, x, z, k * (1 + hash(x, z) * 0.5), 'tree', GROUND); };
@@ -202,8 +201,8 @@ export function buildRiverside(engine) {
   for (const q of DATA.roads) if (q[0] >= 9) { const P = pairs(q, 1); for (let i = 0; i < P.length - 1; i++) { const a = P[i], c = P[i + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.floor(l / 17); for (let k = 0; k < n; k++) for (const w of [1, -1]) plant(a[0] + (c[0] - a[0]) * k / n - (c[1] - a[1]) / l * w * (q[0] / 2 + 2.5), a[1] + (c[1] - a[1]) * k / n + (c[0] - a[0]) / l * w * (q[0] / 2 + 2.5), 0.9); } }
   for (let i = 0; i < 420; i++) plant(60 + r() * 470, -930 + r() * 560, 0.95); for (let i = 0; i < 420; i++) plant(-520 + r() * 460, -1250 + r() * 1650, 0.95);
 
-  t.build(b.group, M, solid); b.solid.push(...solid); b.finish();
-  b.bvh = new MeshBVH(b.collider); traffic(b.group, b.ticks);
-  b.far = { arun: distant('arun'), kaew: distant('kaew') }; for (const f of Object.values(b.far)) b.group.add(f.group);
+  yield; t.build(b.group, M, solid); b.solid.push(...solid); yield* b.finishing();
+  b.bvh = new MeshBVH(b.collider); yield; traffic(b.group, b.ticks); yield;
+  b.far = { arun: distant('arun') }; yield; b.far.kaew = distant('kaew'); for (const f of Object.values(b.far)) b.group.add(f.group);
   b.group.matrixAutoUpdate = false; return b;
 }

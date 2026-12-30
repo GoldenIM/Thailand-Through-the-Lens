@@ -1,5 +1,6 @@
 import { DISCOVERIES, BONUS, LOCATIONS, TYPES, SOURCES, byId } from '../data/discoveries.js';
 import { store } from '../core/store.js';
+import { Q } from '../core/quality.js';
 
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 export const stats = (loc) => { const l = DISCOVERIES.filter((d) => d.loc === loc); return { n: l.filter((d) => store.isFound(d.id)).length, of: l.length }; };
@@ -52,7 +53,7 @@ export class Panels {
     const all = store.photos.filter((p) => !p.edu), list = all.filter(F[this.filter][1]);
     return `<div class="chips">${Object.entries(F).map(([k, [t, f]]) => `<button data-f="${k}" aria-pressed="${k === this.filter}">${t} ${all.filter(f).length}</button>`).join('')}</div>
       ${list.length ? `<div class="gridc">${list.map((p) => `<button class="shot" data-p="${p.id}" aria-label="ภาพถ่าย${LOCATIONS[p.loc].short}" style="background-image:url(${p.thumb})">${p.fav ? '<i>★</i>' : ''}</button>`).join('')}</div>`
-        : `<div class="empty">${all.length ? 'ยังไม่มีภาพในหมวดนี้' : 'อัลบั้มยังว่างอยู่ กด F เพื่อยกกล้อง แล้วคลิกซ้ายเพื่อถ่ายภาพแรก'}</div>`}`;
+        : `<div class="empty">${all.length ? 'ยังไม่มีภาพในหมวดนี้' : Q.touch ? 'อัลบั้มยังว่างอยู่ แตะปุ่มกล้องแล้วกดชัตเตอร์เพื่อถ่ายภาพแรก' : 'อัลบั้มยังว่างอยู่ กด F เพื่อยกกล้อง แล้วคลิกซ้ายเพื่อถ่ายภาพแรก'}</div>`}`;
   }
   photo(id) {
     const p = store.photo(id); if (!p) return this.journal('album');
@@ -83,11 +84,18 @@ export class Panels {
   async study(back) { const { openStudy } = await import('./study.js'); openStudy(this, back); }
   help() {
     const g = (t, r) => `<div><h3>${t}</h3>${r.map(([k, d]) => `<p><kbd>${k}</kbd><span>${d}</span></p>`).join('')}</div>`;
+    const edu = '<p class="note">ในพระอุโบสถวัดพระแก้ว เกมใช้ Educational Scan แทนการถ่ายภาพอิสระ เพื่อให้เกียรติสถานที่</p>';
+    if (Q.touch) return void this.show('วิธีเล่น', '', `<div class="body"><div class="help">
+      ${g('เดินและมอง', [['ซ้ายของจอ', 'ลากเพื่อเดิน ลากสุดวงเพื่อวิ่ง'], ['ขวาของจอ', 'ลากเพื่อหันมอง'], ['ปุ่มวิ่ง', 'แตะเพื่อวิ่งตลอด แตะอีกครั้งเพื่อเดิน'], ['ปุ่มกระโดด', 'ใช้ได้ทั้งตอนเดินและวิ่ง'], ['เลือกจุดบิน', 'ตอนใช้โดรน แตะเพื่อเปิดรายการจุดบิน เลื่อนลงดูจุดที่เหลือ']])}
+      ${g('โดรน', [['ปุ่มโดรน', 'ปล่อยหรือเรียกกลับ'], ['ปุ่มลูกศร', 'บินขึ้นหรือลง'], ['แถบด้านบน', 'บินไปจุดสำคัญ บินชมรอบวัด หรือข้ามไปอีกวัด'], ['ปุ่มมุมมอง', 'เห็นตัวโดรนหรือมองจากกล้องโดรน']])}
+      ${g('กล้องและสแกน', [['ปุ่มกล้อง', 'ยกหรือลดกล้อง'], ['สองนิ้ว', 'กางหรือหุบเพื่อซูม'], ['ปุ่มชัตเตอร์', 'ถ่ายภาพ'], ['ปุ่มสแกน', 'สแกนสิ่งที่อยู่ในกรอบกล้อง']])}</div>${edu}</div>`);
     this.show('วิธีเล่น', '', `<div class="body"><div class="help">
-      ${g('เดินสำรวจ', [['W A S D', 'เดิน'], ['เมาส์', 'หันมอง'], ['Shift', 'วิ่ง หรือแตะ W สองครั้งแล้วค้างไว้'], ['Space', 'กระโดด ใช้ได้ทั้งตอนเดินและวิ่ง'], ['V', 'ปล่อยหรือเรียกโดรนกลับ']])}
-      ${g('โดรน', [['W A S D', 'บินไปตามทิศที่มอง'], ['Space', 'บินขึ้น'], ['C', 'บินลง'], ['Shift', 'บินเร็ว'], ['Q', 'สลับมุมมอง เห็นตัวโดรนหรือมองจากกล้องโดรน'], ['1-9', 'โฉบไปหาจุดสำคัญแล้วบินวนรอบ'], ['R', 'บินชมรอบวัดอัตโนมัติ'], ['0', 'บินข้ามไปอีกวัด'], ['N', 'แสดงหรือซ่อนป้ายชื่อ']])}
+      ${g('เดินสำรวจ', [['W A S D', 'เดิน'], ['เมาส์', 'หันมอง'], ['Shift', 'กดค้างครู่เดียวแล้วปล่อยได้ จะวิ่งต่อจนกว่าจะหยุดเดิน หรือแตะหนึ่งครั้งเพื่อวิ่งตลอด'], ['W W', 'แตะสองครั้งแล้วค้างไว้เพื่อวิ่ง'], ['Space', 'กระโดด ใช้ตอนวิ่งและขึ้นขอบพื้นเตี้ย ๆ ได้'], ['คลิกซ้าย', 'กระโดดขณะเดินหรือวิ่ง ใช้แทน Space ได้ถ้าแป้นพิมพ์รับสามปุ่มพร้อมกันไม่ครบ'], ['V', 'ปล่อยหรือเรียกโดรนกลับ']])}
+      ${g('โดรน', [['W A S D', 'บินไปตามทิศที่มอง'], ['Space', 'บินขึ้น'], ['C', 'บินลง'], ['Shift', 'บินเร็ว'], ['Q', 'สลับมุมมอง เห็นตัวโดรนหรือมองจากกล้องโดรน'], ['1-9', 'โฉบไปหาจุดสำคัญแล้วบินวนรอบ'], ['R', 'บินชมรอบวัดอัตโนมัติ'], ['0', 'บินข้ามไปอีกวัด คลิกซ้ายค้างแล้วลากเพื่อดูวิว'], ['N', 'แสดงหรือซ่อนป้ายชื่อ']])}
       ${g('กล้อง', [['F หรือคลิกขวา', 'ยกหรือลดกล้อง'], ['ล้อเมาส์', 'ซูม'], ['คลิกซ้าย', 'กดชัตเตอร์'], ['Z X', 'เอียงกล้อง กดพร้อมกันเพื่อตั้งตรง'], ['G', 'เส้นตาราง Rule of Thirds']])}
       ${g('ค้นพบ', [['E', 'สแกนสิ่งที่อยู่ในกรอบกล้อง'], ['J', 'เปิดสมุดบันทึก'], ['T', 'เปลี่ยนช่วงเวลาของวัน'], ['U', 'ซ่อนข้อความบนจอ'], ['Esc', 'หยุดพัก']])}</div>
-      <p class="note">ในพระอุโบสถวัดพระแก้ว เกมใช้ Educational Scan แทนการถ่ายภาพอิสระ เพื่อให้เกียรติสถานที่</p></div>`);
+      <p class="note keytest">ทดสอบแป้นพิมพ์ กดหลายปุ่มค้างพร้อมกัน เช่น Shift W Space แล้วดูว่าขึ้นครบไหม <b></b></p>${edu}</div>`);
+    const down = new Set(), out = this.node.querySelector('.keytest b'), on = (e) => { if (e.code === 'Space') e.preventDefault(); if (e.type === 'keydown') down.add(e.code); else down.delete(e.code); out.innerHTML = [...down].map((c) => `<kbd>${c.replace(/^Key|^Digit|Left$|Right$/g, '')}</kbd>`).join(' '); }; // some keyboards drop the third key
+    addEventListener('keydown', on); addEventListener('keyup', on); this.cleanup = () => { removeEventListener('keydown', on); removeEventListener('keyup', on); };
   }
 }

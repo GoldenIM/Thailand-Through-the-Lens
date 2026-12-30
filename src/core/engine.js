@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { waterNormal } from '../world/textures.js';
+import { T } from '../world/painter.js';
 import { NIGHT } from './night.js';
+import { Q } from './quality.js';
 import { FRAMES, between, toMap, toLocal } from './atlas.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -9,15 +10,19 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
+// Three.js turns its shadow samples by a random angle per screen pixel. That grain crawls over the floor as the camera moves, so a fixed, smooth 3 x 3 filter is used instead.
+{ const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment.indexOf('shadow = (', C.shadowmap_pars_fragment.indexOf('float phi = interleavedGradientNoise')), z = C.shadowmap_pars_fragment.indexOf(') * 0.2;', a);
+  if (a > 0 && z > a) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + 'shadow = 0.; for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vec2(i, j) * texelSize * 1.35, shadowCoord.z)) * float((2 - abs(i)) * (2 - abs(j))) / 16.;' + C.shadowmap_pars_fragment.slice(z + 8); else console.warn('shadow filter not found'); }
+
 // Film look carried over from the owner's Robot Tranform game: soft bloom, colour lift, gentle S-curve, vignette and grain.
 const GRADE = {
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3(1, 1, 1) } },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float uT, uSat; uniform vec3 uLift;
-    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uT) * 43758.5453); }
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float uSat; uniform vec3 uLift;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){ vec2 c = u - .5; float r = dot(c, c); vec3 k = texture2D(tDiffuse, u).rgb;
       float l = dot(k, vec3(.2126,.7152,.0722)); k = mix(vec3(l), k, uSat) * uLift; k = mix(k, k*k*(3.-2.*k), .28);
-      k *= 1. - smoothstep(.16, .62, r) * .36; k += (h(u * vec2(917.,613.)) - .5) * .016; gl_FragColor = vec4(k, 1.); }`,
+      k *= 1. - smoothstep(.16, .62, r) * .36; k += (h(u * vec2(917.,613.)) - .5) * .006; gl_FragColor = vec4(k, 1.); }`,
 };
 
 // Contact shade: darkens creases, ledges and the ground under things, worked out from the depth buffer alone.
@@ -30,11 +35,12 @@ class Crevice extends Pass {
       void main(){ vec3 p = vp(u); if (-p.z > 420.) { gl_FragColor = vec4(1.); return; }
         vec3 a = vp(u + vec2(px.x, 0.)) - p, b = p - vp(u - vec2(px.x, 0.)), c = vp(u + vec2(0., px.y)) - p, d = p - vp(u - vec2(0., px.y));
         vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
-        float R = clamp(-p.z * .045, .35, 2.6), rot = 6.2832 * fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))), s = 0., scr = min(R * P[1][1] / -p.z * .5, .22);
+        float R = clamp(-p.z * .045, .35, 2.6), rot = .3927 * float((int(gl_FragCoord.x) % 4) * 5 + (int(gl_FragCoord.y) % 4) * 4 + (int(gl_FragCoord.x) % 2) * (int(gl_FragCoord.y) % 2) * 2), s = 0., scr = min(R * P[1][1] / -p.z * .5, .22);
         for (int i = 0; i < 14; i++) { float t = (float(i) + .5) / 14., g = rot + float(i) * 2.4; vec2 o = vec2(cos(g) * P[0][0] / P[1][1], sin(g)) * scr * t; vec3 v = vp(u + o) - p; float l = dot(v, v); s += max(0., dot(v, n) - .012 * -p.z * .12 - .015) / (l + .02 * R) * smoothstep(R * R * 1.6, 0., l) ; }
         gl_FragColor = vec4(vec3(clamp(1. - s * R * .21, 0., 1.)), 1.); }` }));
     this.mix = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: `${head}
-      void main(){ float z = vp(u).z, s = 0., w = 0.; for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) { vec2 q = u + vec2(x, y) * px * 1.5; float k = exp(-abs(vp(q).z - z) / (.02 * -z + .05) * 2.); s += texture2D(tAO, q).r * k; w += k; }
+      void main(){ float z = vp(u).z, s = 0., w = 0.; for (int x = 0; x < 4; x++) for (int y = 0; y < 4; y++) { vec2 q = u + (vec2(x, y) - 1.5) * px / .6; // one full turn of the 4 x 4 sampling pattern: nothing of it is left to shimmer
+          float k = exp(-abs(vp(q).z - z) / (.02 * -z + .05) * 2.); s += texture2D(tAO, q).r * k; w += k; }
         float a = mix(1., pow(s / w, 1.35), power * smoothstep(420., 160., -z)); vec4 c = texture2D(tDiffuse, u); gl_FragColor = vec4(c.rgb * mix(vec3(a), vec3(1.), .12 * a) * mix(vec3(1.05, .98, .94), vec3(1.), a), c.a); }` }));
   }
   setSize(w, h) { this.u.px.value.set(1 / w, 1 / h); this.rt.setSize(Math.ceil(w * 0.6), Math.ceil(h * 0.6)); }
@@ -59,20 +65,21 @@ export class Engine {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.14, 5200);
     this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
+    { const n = Q.lite ? 2048 : 4096; this.sun.shadow.mapSize.set(n, n); } this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
     this.sun.shadow.radius = 2.6; this.hemi = new THREE.HemisphereLight('#a9bddc', '#5a4a44', 0); this.scene.add(this.sun, this.sun.target, this.hemi);
-    this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: Q.lite ? 2 : 4 })); r.debug.checkShaderErrors = import.meta.env.DEV; // asking for errors makes the page wait for every shader
+    this.ratio = Math.min(devicePixelRatio, Q.lite ? 1.5 : 1.75);
     this.comp.addPass(this.view = new RenderPass(this.scene, this.camera)); this.comp.addPass(this.shade = new Crevice()); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.55, 1.3));
     const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('65504.0', '1.9'); // sun glints on gold glow without washing out the view
     this.comp.addPass(new OutputPass()); this.comp.addPass(this.grade = new ShaderPass(GRADE));
     this.sky = this.makeSky(); this.scene.add(this.sky);
     this.pmrem = new THREE.PMREMGenerator(r);
     this.waterTime = { value: 0 };
-    this.ambient = 1;
-    addEventListener('resize', () => this.resize()); this.resize();
+    this.ambient = 1; if (Q.lite) { this.lite = true; this.bloom.enabled = this.shade.enabled = false; }
+    canvas.addEventListener('webglcontextrestored', () => location.reload()); addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
-    this.renderer.setPixelRatio(this.lite ? 1 : Math.min(devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
   }
@@ -105,7 +112,7 @@ export class Engine {
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     const u = this.sky.material.uniforms;
     u.sunDir.value.copy(dir); u.zen.value.set(L.zen); u.hor.value.set(L.hor); u.sun.value.set(L.sun);
-    NIGHT.night.value = L.night || 0; const sc = this.shadowCenter; if (sc) { NIGHT.flood.value.set(sc.x, sc.y, sc.z, this.shadowRadius); if (this.other) { const c = this.other.shadowCenter.clone().applyMatrix4(this.other.group.matrix); NIGHT.flood2.value.set(c.x, c.y, c.z, this.other.shadowRadius); } } if (this.world) { const c = toLocal(this.world.loc, new THREE.Vector3(285, 0, -775)); NIGHT.flood3.value.set(c.x, 0, c.z, 125); } u.turn.value = this.turn || 0;
+    NIGHT.night.value = L.night || 0; const sc = this.shadowCenter; if (sc) { NIGHT.flood.value.set(sc.x, sc.y, sc.z, this.shadowRadius); { const a = this.hidden === 'arun', c = new THREE.Vector3(a ? -4 : 0, 0, a ? -38 : -5).applyMatrix4(between(this.hidden, this.world.loc)); NIGHT.flood2.value.set(c.x, c.y, c.z, a ? 122 : 100); } } if (this.world) { const c = toLocal(this.world.loc, new THREE.Vector3(285, 0, -775)); NIGHT.flood3.value.set(c.x, 0, c.z, 125); } u.turn.value = this.turn || 0;
     this.sun.color.set(L.sun); this.sun.intensity = L.power; this.dir = dir;
     this.scene.fog = new THREE.FogExp2(L.fog, L.fd);
     this.renderer.toneMappingExposure = L.exp; this.hemi.intensity = L.hemi; this.bloom.strength = L.bloom;
@@ -123,27 +130,35 @@ export class Engine {
     this.sun.target.updateMatrixWorld(); this.renderer.shadowMap.needsUpdate = true;
   }
   // Both temples and the riverside share one scene. The active temple sits at the origin; everything else is placed around it from the map.
-  adopt(worlds, river) {
-    this.worlds = worlds; this.river = river; this.scene.add(river.group); this.lamps = Array.from({ length: Math.max(...Object.values(worlds).map((w) => w.lights.length)) }, () => { const l = new THREE.PointLight('#fff', 0, 20, 1.6); this.scene.add(l); return l; });
-    for (const w of Object.values(worlds)) { w.group.matrixAutoUpdate = false; this.scene.add(w.group); }
+  adopt(river) {
+    this.worlds = {}; this.river = river; this.scene.add(river.group); this.lamps = Array.from({ length: 4 }, () => { const l = new THREE.PointLight('#fff', 0, 20, 1.6); this.scene.add(l); return l; }); // always four: changing the number would rebuild every shader
   }
-  setWorld(b) {
-    this.world = b; const loc = b.loc, other = this.other = Object.values(this.worlds).find((w) => w !== b); this.turn = FRAMES[loc].a;
-    b.group.matrix.identity(); b.group.visible = true; other.group.matrix.copy(between(other.loc, loc)); this.river.group.matrix.copy(FRAMES[loc].inv);
-    for (const g of [b.group, other.group, this.river.group]) g.updateMatrixWorld(true);
+  add(w) { this.worlds[w.loc] = w; w.group.matrixAutoUpdate = false; w.group.visible = false; if (this.world) this.setWorld(this.world, true); }
+  drop(w) { delete this.worlds[w.loc]; this.scene.remove(w.group); w.group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); this.setWorld(this.world, true); }
+  // Hand geometry to the graphics card and build shaders bit by bit, so that nothing stalls when a temple first comes into view.
+  * warm(w) {
+    const r = this.renderer, s = this.warmer ||= Object.assign(new THREE.Scene(), { overrideMaterial: new THREE.MeshBasicMaterial() }), t = this.warmTo ||= new THREE.WebGLRenderTarget(1, 1), list = []; s.matrixWorldAutoUpdate = false;
+    w.group.traverse((o) => { if (o.geometry) list.push(o); }); let n = 0;
+    for (const o of list) { const v = o.visible, c = o.frustumCulled; o.visible = true; o.frustumCulled = false; s.children = [o]; r.setRenderTarget(t); r.render(s, this.camera); r.setRenderTarget(null); s.children = []; o.visible = v; o.frustumCulled = c; if ((n += o.geometry.attributes.position.count) > 30000) { n = 0; yield; } }
+  }
+  async compile(w) { const r = this.renderer; r.setRenderTarget(this.comp.renderTarget2); const p = r.compileAsync(w.group, this.camera, this.scene); r.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 15000))]); }
+  setWorld(b, same) {
+    this.world = b; const loc = b.loc, other = this.other = Object.values(this.worlds).find((w) => w !== b); this.turn = FRAMES[loc].a; for (const w of [b, other]) if (w && w.group.parent !== this.scene) this.scene.add(w.group);
+    b.group.matrix.identity(); b.group.visible = true; if (other) other.group.matrix.copy(between(other.loc, loc)); this.river.group.matrix.copy(FRAMES[loc].inv);
+    for (const g of [b.group, other?.group, this.river.group]) g?.updateMatrixWorld(true); this.hidden = loc === 'arun' ? 'kaew' : 'arun'; if (same) return;
     this.shadowCenter = b.shadowCenter; this.shadowRadius = b.shadowRadius;
     this.lamps.forEach((l, i) => { const s = b.lights[i]; if (s) { l.position.copy(s.p); l.color.set(s.color); l.intensity = s.power; l.distance = s.range; } else l.intensity = 0; });
     if (this.L) this.setLight(this.lightName);
   }
   // Which parts are worth drawing from here: the full second temple only when the drone gets near it.
   follow(cam) {
-    const o = this.other; if (!o) return; const v = this._v ||= new THREE.Vector3(), d = v.setFromMatrixPosition(o.group.matrix).distanceTo(cam), near = d < (o.group.visible ? 620 : 560) && !this.lite;
-    o.group.visible = near; this.river.far[o.loc].group.visible = !near; this.river.far[this.world.loc].group.visible = false;
+    const o = this.other, v = this._v ||= new THREE.Vector3(), near = !!o && !this.lite && v.setFromMatrixPosition(o.group.matrix).distanceTo(cam) < (o.group.visible ? 620 : 560);
+    if (o) o.group.visible = near; this.river.far[this.hidden].group.visible = !near; this.river.far[this.world.loc].group.visible = false;
     if (near) o.updateLods(v.copy(cam).applyMatrix4(between(this.world.loc, o.loc))); toMap(this.world.loc, cam, v); this.river.updateLods(v);
-    const near0 = cam.y > 14 && this.high ? 0.6 : 0.14; if (this.camera.near !== near0) { this.camera.near = near0; this.camera.updateProjectionMatrix(); }
+    const near0 = cam.y > 14 && this.high ? 0.6 : 0.2; if (this.camera.near !== near0) { this.camera.near = near0; this.camera.updateProjectionMatrix(); }
   }
   water(w, d, x, y, z, color = '#5a5a44') {
-    this.wn ||= waterNormal(); const n = this.wn; n.repeat.set(1, 1);
+    this.wn ||= T.waterNormal(); const n = this.wn; n.repeat.set(1, 1);
     const m = new THREE.MeshStandardMaterial({ color, roughness: 0.16, metalness: 0, normalMap: n, normalScale: new THREE.Vector2(0.3, 0.3) }); this.mirror = { rt: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(), y, on: { value: 0 }, m: { value: new THREE.Matrix4() } };
     m.onBeforeCompile = (s) => { // drifting ripples at three scales over a planar reflection
       s.uniforms.wt = this.waterTime; s.uniforms.tMir = { value: this.mirror.rt.texture }; s.uniforms.mOn = this.mirror.on; s.uniforms.mMat = this.mirror.m;
@@ -169,13 +184,13 @@ export class Engine {
     this.river_.visible = false; r.setRenderTarget(M.rt); r.clear(); r.render(this.scene, c); r.setRenderTarget(null); this.river_.visible = true;
   }
   update(dt) {
-    if (!this.lite && dt > 0.045 && dt < 0.1) { if ((this.slow = (this.slow || 0) + dt) > 5) { this.lite = true; this.bloom.enabled = this.shade.enabled = false; this.resize(); } } else this.slow = Math.max(0, (this.slow || 0) - dt); // weak graphics card: drop the glow and the extra pixels
+    if (!this.busy && dt > 0.045 && dt < 0.1) { if ((this.slow = (this.slow || 0) + dt) > 5) { this.slow = 0; if (this.lite) this.ratio = Math.max(0.75, this.ratio * 0.8); else { this.lite = true; this.ratio = 1; this.bloom.enabled = this.shade.enabled = false; } this.resize(); } } else this.slow = Math.max(0, (this.slow || 0) - dt); // weak graphics card: drop the glow, then the extra pixels
     this.waterTime.value += dt; this.sky.material.uniforms.time.value += dt; this.scene.environmentIntensity = this.L.env * this.ambient; this.hemi.intensity = this.L.hemi * this.ambient; this.bloom.strength = this.L.bloom * (0.1 + 0.9 * Math.max(0, this.ambient - 0.38) / 0.62); } // indoors the lamps already light the gold
   render(cam = this.camera) {
     const s = this.renderer.getDrawingBufferSize(this.size ||= new THREE.Vector2());
-    if (s.x !== this.cw || s.y !== this.ch) { this.cw = s.x; this.ch = s.y; this.comp.setPixelRatio(1); this.comp.setSize(s.x, s.y); const d = this.comp.renderTarget2; d.depthTexture?.dispose(); d.dispose(); d.depthTexture = this.shade.depth = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedIntType); }
+    if (s.x !== this.cw || s.y !== this.ch) { this.cw = s.x; this.ch = s.y; this.comp.setPixelRatio(1); this.comp.setSize(s.x, s.y); const d = this.comp.renderTarget2; if (!Q.lite) { d.depthTexture?.dispose(); d.dispose(); d.depthTexture = this.shade.depth = new THREE.DepthTexture(s.x, s.y, THREE.UnsignedIntType); } }
     this.shade.u.P.value.copy(cam.projectionMatrix); this.shade.u.I.value.copy(cam.projectionMatrixInverse);
     this.comp.readBuffer = this.comp.renderTarget2; this.comp.writeBuffer = this.comp.renderTarget1; // an odd number of passes would swap the buffers every frame and leave the contact shade reading last frame's depth: flicker
-    this.view.camera = cam; this.grade.uniforms.uT.value = this.waterTime.value % 100; this.reflect(cam); this.comp.render(0);
+    this.view.camera = cam; this.reflect(cam); this.comp.render(0);
   }
 }

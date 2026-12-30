@@ -2,13 +2,33 @@ import * as THREE from 'three';
 import * as K from './kit.js';
 import * as S from './sculpt.js';
 import * as F from './figures.js';
-import { muralPanel } from './textures.js';
+import { T as Paint } from './painter.js';
 
 const muralMats = [];
 export function mural(b, i, x, y, z, ry, w, h) {
   i %= 12;
-  muralMats[i] ||= new THREE.MeshStandardMaterial({ map: muralPanel(i + 1), roughness: 0.65 });
+  muralMats[i] ||= new THREE.MeshStandardMaterial({ map: Paint.muralPanel(i + 1), roughness: 0.65 });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), muralMats[i]); b.mesh(m, x, y, z, ry); m.castShadow = false;
+}
+
+// Painted wall lining, w x h metres with holes [x, y, w, h] left for doors and windows; one picture covers W x H from the lower left corner x0.
+const wallMats = {};
+export function wallPainting(b, name, args, x, y, z, ry, w, h, holes, { W = w, H = h, x0 = -W / 2 } = {}) {
+  const s = new THREE.Shape([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]].map((p) => new THREE.Vector2(...p))); for (const [cx, hy, hw, hh] of holes) s.holes.push(new THREE.Path([[-1, 0], [-1, 1], [1, 1], [1, 0]].map(([p, q]) => new THREE.Vector2(cx + p * hw / 2, hy + q * hh))));
+  const g = new THREE.ShapeGeometry(s), U = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < U.count; i++) U.setXY(i, (P.getX(i) - x0) / W, P.getY(i) / H);
+  const m = new THREE.Mesh(g, wallMats[name + args] ||= new THREE.MeshStandardMaterial({ map: Paint[name](...args), roughness: 0.8 })); b.mesh(m, x, y, z, ry); m.castShadow = false;
+}
+// Royal tiered umbrella on a pole: n drums narrowing upwards, unit height.
+const umbrellas = {};
+export function chatra(b, x, y, z, h, n = 7) {
+  const g = umbrellas[n] ||= (() => { const p = [[0.012, 0], [0.012, 0.42]]; let v = 0.42; for (let i = 0; i < n; i++) { const r = 0.088 * (1 - i / n * 0.82), d = 0.46 / n; p.push([r * 1.04, v], [r, v + 0.008], [r * 0.95, v + d * 0.6], [r * 0.6, v + d * 0.72], [0.014, v + d * 0.8]); v += d; } p.push([0.018, v + 0.01], [0.004, 1]); return K.lathe(p, 16); })();
+  b.instance('chatra' + n, g, 'chatra', { x, y, z, s: h });
+}
+// Crystal lamp on a gilded chain from the ceiling.
+let _lamp, _chain, _ring;
+export function crystalLamp(b, x, y, z, top) {
+  _lamp ||= K.lathe([[0.02, 0], [0.13, 0.03], [0.19, 0.12], [0.2, 0.2], [0.15, 0.3], [0.09, 0.48], [0.05, 0.66], [0.06, 0.7], [0.01, 0.76]], 14); _chain ||= K.lathe([[0.012, 0], [0.012, 0.2], [0.045, 0.26], [0.012, 0.34], [0.012, 0.62], [0.045, 0.68], [0.012, 0.76], [0.012, 1]], 6);
+  b.instance('lamp', _lamp, 'crystal', { x, y: y + 0.19, z, s: 0.75 }); b.instance('lampring', _ring ||= K.lathe([[0.15, 0.27], [0.165, 0.29], [0.165, 0.33], [0.15, 0.35]], 20), 'goldPlain', { x, y, z }); b.instance('chain', _chain, 'goldPlain', { x, y: y + 0.74, z, s: [1, top - y - 0.74, 1] });
 }
 
 const tinted = {};
@@ -70,7 +90,7 @@ export function standingBuddha(b, x, y, z, ry, h) { b.instance('standing', F.sta
 export function hall(b, o) {
   const { hw, hl, ph, wh, porch = 5, aisle = 3, base = 'white', wall = 'white', col = 'white', capMat = 'goldPlain', colR = 0.42, roofH = 9, parts, figure, sideDoors = true, field, border, interior = true, windows = 6, stairMat = 'marble', door = [2, 4.3], layers = 3, pediment = 'gold', winSpire = true, trim = 'gold', spacing = 4 } = o;
   const px = hw + aisle + 1, pz = hl + porch + 1.4, th = 0.7, dx = hw * 0.52, [dw, dh] = door;
-  b.box(px * 2 + 0.5, 0.35, pz * 2 + 0.5, 'marble', 0, 0, 0); b.box(px * 2, ph - 0.35, pz * 2, base, 0, 0.35, 0); b.box(px * 2 + 0.3, 0.16, pz * 2 + 0.3, 'marble', 0, ph - 0.16, 0);
+  b.box(px * 2 + 0.5, 0.35, pz * 2 + 0.5, 'marble', 0, 0, 0); b.box(px * 2, ph - 0.45, pz * 2, base, 0, 0.35, 0); b.box(px * 2 + 0.3, 0.16, pz * 2 + 0.3, 'marble', 0, ph - 0.16, 0);
   const T0 = ph;
   const doors = sideDoors ? [-dx, dx] : [0];
   for (const e of [1, -1]) {
@@ -86,17 +106,25 @@ export function hall(b, o) {
     if (sideDoors && o.centre !== false) K.portal(b, 0, T0, e * hl, e > 0 ? 0 : Math.PI, dw * 1.15, dh * 1.1, {});
   }
   function stairs2(x, e) { b.at(x, 0, e * pz, e > 0 ? 0 : Math.PI, 1, () => K.stairs(b, 0, 0, ph * 1.35, 0, dw + 0.6, ph, ph * 1.35, stairMat, 'marble')); }
+  const WW = 1.3, WH = 2.5, SILL = 1.3;
   for (const s of [1, -1]) {
-    b.box(th, wh, hl * 2, wall, s * (hw - th / 2), T0, 0);
-    for (let i = 0; i < windows; i++) { const z = -hl + hl * 2 * (i + 0.5) / windows; K.portal(b, s * hw, T0 + 1.3, z, s * Math.PI / 2, 1.3, 2.5, { spire: winSpire }); if (interior) b.box(0.06, 2.6, 1.4, 'wood', s * (hw - th - 0.02), T0 + 1.3, z, { collide: false }); }
+    const X = s * (hw - th / 2), at = (i) => -hl + hl * 2 * (i + 0.5) / windows;
+    if (!interior) b.box(th, wh, hl * 2, wall, X, T0, 0); else { // the wall is built around its windows, which stand open: shutters folded back against the reveal
+      b.box(th, SILL, hl * 2, wall, X, T0, 0); b.box(th, wh - SILL - WH, hl * 2, wall, X, T0 + SILL + WH, 0);
+      for (let i = 0; i <= windows; i++) { const a = i ? at(i - 1) + WW / 2 : -hl, c = i < windows ? at(i) - WW / 2 : hl; b.box(th, WH, c - a, wall, X, T0 + SILL, (a + c) / 2, { collide: false }); }
+      b.wall(th, WH, hl * 2, X, T0 + SILL, 0); // open to light, closed to walkers
+    }
+    for (let i = 0; i < windows; i++) { const z = at(i); K.portal(b, s * hw, T0 + SILL, z, s * Math.PI / 2, WW, WH, { spire: winSpire, leaf: interior ? null : 'black' }); if (!interior) continue;
+      for (const q of [1, -1]) { b.box(0.62, WH - 0.04, 0.06, 'lacquer', X, T0 + SILL, z + q * (WW / 2 - 0.045), { collide: false }); b.box(0.1, WH + 0.3, 0.17, 'altarGold', s * (hw - th - 0.03), T0 + SILL - 0.12, z + q * (WW / 2 + 0.07), { collide: false }); } for (const y of [-0.17, WH]) b.box(0.13, 0.18, WW + 0.42, 'altarGold', s * (hw - th - 0.035), T0 + SILL + y, z, { collide: false });
+    }
   }
   const cx = hw + aisle, cz = hl + porch;
   const nz = Math.round(cz * 2 / spacing), nx = Math.max(2, Math.round(cx * 2 / spacing));
   if (aisle > 1) for (let i = 0; i <= nz; i++) for (const s of [1, -1]) K.column(b, s * cx, -cz + cz * 2 * i / nz, T0, wh - 0.4, colR, col, { capMat });
   for (let i = aisle > 1 ? 1 : 0; i <= (aisle > 1 ? nx - 1 : nx); i++) for (const e of [1, -1]) { const x = -cx + cx * 2 * i / nx; if (Math.abs(x) > 0.2 || !sideDoors) K.column(b, x, e * cz, T0, wh - 0.4, colR, col, { capMat }); }
-  b.box(cx * 2 + 0.8, 0.5, cz * 2 + 0.8, 'redwall', 0, T0 + wh - 0.45, 0);
+  b.box(cx * 2 + 0.8, 0.5, cz * 2 + 0.8, o.porchCeiling || 'redwall', 0, T0 + wh - 0.45, 0);
   if (interior) {
-    b.box(hw * 2 - th * 2, 0.04, hl * 2 - 0.1, 'marbleFloor', 0, T0, 0); b.box(hw * 2 - th * 2, 0.1, hl * 2 - th * 2, 'ceiling', 0, T0 + wh - 0.6, 0, { collide: false });
+    b.box(hw * 2 - th * 2, 0.04, hl * 2 - 0.1, 'marbleFloor', 0, T0, 0); if (!o.painted) b.box(hw * 2 - th * 2, 0.1, hl * 2 - th * 2, 'ceiling', 0, T0 + wh - 0.6, 0, { collide: false });
     b.interior(0, T0 - 0.5, 0, hw * 2, wh, hl * 2, { name: o.name, edu: o.edu }); b.nofly(0, 0, 0, hw * 2 + 0.6, T0 + wh, hl * 2 + 0.6);
   }
   b.at(0, T0 + wh, 0, 0, 1, () => K.thaiRoof(b, { parts: parts || [
@@ -104,13 +132,13 @@ export function hall(b, o) {
 }
 
 // Straight run of covered gallery along local z; outer wall at +x, open to -x.
-export function gallery(b, x, z, ry, len, { murals = false, buddhas = false, field = 'roofOrange', border = 'roofGreen', col = 'white', offset = 0, hide = [] } = {}) {
+export function gallery(b, x, z, ry, len, { murals = false, buddhas = false, field = 'roofOrange', border = 'roofGreen', col = 'white', offset = 0, hide = [], doors = [] } = {}) {
   b.at(x, 0, z, ry, 1, () => {
-    b.box(5.4, 0.55, len, 'marble', 0, 0, 0); b.box(0.5, 5.2, len, 'white', 2.45, 0, 0);
+    b.box(5.32, 0.55, len, 'marble', 0, 0, 0); { let a = -len / 2; for (const q of [...doors].sort((u, v) => u - v).concat(len / 2 + 1.2)) { const l = q - 1.2 - a; b.box(0.5, 5.2, l, 'white', 2.45, 0, a + l / 2); a = q + 1.2; } }
     b.box(5.2, 0.2, len, 'redwall', 0, 4.5, 0, { collide: false });
     const n = Math.round(len / 3.6);
-    for (let i = 0; i <= n; i++) K.column(b, -2.2, -len / 2 + len * i / n, 0.55, 4, 0.26, col);
-    if (murals) for (let i = 0; i < n; i++) { const pz = -len / 2 + len * (i + 0.5) / n; if (!hide.some((h) => Math.abs(h - pz) < 3)) mural(b, i + offset, 2.18, 2.75, pz, -Math.PI / 2, len / n - 0.12, 2.6); b.box(0.12, 0.8, len / n - 0.1, 'marble', 2.17, 0.55, pz, { collide: false }); }
+    for (let i = 0; i <= n; i++) { const pz = -len / 2 + len * i / n; if (!doors.some((h) => Math.abs(h - pz) < 2.6)) K.column(b, -2.2, pz, 0.55, 4, 0.26, col); }
+    if (murals) for (let i = 0; i < n; i++) { const pz = -len / 2 + len * (i + 0.5) / n; if (!hide.some((h) => Math.abs(h - pz) < 3)) mural(b, i + offset, 2.18, 2.75, pz, -Math.PI / 2, len / n - 0.12, 2.6); if (!doors.some((h) => Math.abs(h - pz) < 3)) b.box(0.12, 0.8, len / n - 0.1, 'marble', 2.17, 0.55, pz, { collide: false }); }
     if (buddhas) for (let i = 0; i < n; i++) { const pz = -len / 2 + len * (i + 0.5) / n; b.box(1.1, 0.75, 1.5, 'redwall', 1.6, 0.55, pz); goldBuddha(b, 'maravijaya', 1.55, 1.3, pz, -Math.PI / 2, 1.15, true); }
     b.at(0, 4.8, 0, 0, 1, () => K.thaiRoof(b, { parts: [{ L: len, W: 3.5, H: 2.7, y: 0 }], field, border, layers: 2, scale: 0.7, pediment: null }));
   });
