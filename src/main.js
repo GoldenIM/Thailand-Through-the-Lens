@@ -93,7 +93,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !locked) return $('#pause').classList.contains('hide') ? pause() : lock();
   if (!playing() || G.travel) return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-  player.keys.add(e.code); if (e.repeat) return;
+  player.keys.add(e.code); if (e.repeat) return; player.press(e.code);
   const k = { KeyF: () => raise(!G.raised), KeyE: startScan, KeyJ: () => panels.journal('guide'), KeyH: () => panels.help(), KeyG: () => { G.grid = !G.grid; $('#vf .grid').classList.toggle('hide', !G.grid); },
     KeyT: () => { const l = Object.keys(LIGHTS); G.light = l[(l.indexOf(G.light) + 1) % l.length]; engine.setLight(G.light); toast(LIGHTS[G.light].th); },
     KeyQ: () => { if (player.mode !== 'drone' || G.raised) return; player.fpv = !player.fpv; try { localStorage.setItem('ttl-drone-view', player.fpv ? 'fpv' : 'chase'); } catch { /* storage blocked */ } sfx.soft(); toast(player.fpv ? 'มุมมองจากกล้องโดรน' : 'มุมมองตามหลังโดรน'); },

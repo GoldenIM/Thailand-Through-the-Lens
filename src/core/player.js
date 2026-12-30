@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { Flight, wrap } from './flight.js';
 
-const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32, JUMP = 4.2, FALL = 13; // a hop of about 0.7 m
+const UP = new THREE.Vector3(0, 1, 0), EYE = 1.62, STEP = 0.55, RADIUS = 0.32, JUMP = 4.2, LEAP = 5, FALL = 13; // a hop of about 0.7 m, 0.95 m at a run
 const _t = new THREE.Vector3(), _c = new THREE.Vector3(), _seg = new THREE.Line3(), _box = new THREE.Box3(), _ray = new THREE.Ray(), _m = new THREE.Vector3();
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -17,7 +17,13 @@ export class Player {
     this.pos.set(...b.spawn.pos); this.yaw = b.spawn.yaw; this.pitch = b.spawn.pitch || 0; this.roll = 0; this.vel.set(0, 0, 0); this.vy = 0;
     this.mode = 'walk'; this.fov = this.fovTarget = 65; this.eyeY = this.pos.y + EYE; this.walkPos = null; this.auto = null; this.settle();
   }
-  settle() { this.hop = this.hopV = 0; this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
+  settle() { this.hop = this.hopV = this.want = 0; this.sy = this.yaw; this.sp = this.pitch; this.bank = this.lean = this.kick = this.chase = 0; }
+  // Key presses arrive here directly, so a tap shorter than a frame still counts.
+  press(code) {
+    if (this.mode !== 'walk') return;
+    if (code === 'Space') this.want = 0.25; // remembered briefly: pressing just before landing jumps again
+    if (code === 'KeyW') { const t = performance.now(); this.dash = t - (this.tapW || 0) < 320; this.tapW = t; } // double tap runs until W is released
+  }
   look(dx, dy) {
     if (this.auto && Math.abs(dx) + Math.abs(dy) > 3) this.auto.free = true; // keep gliding, let the player look around
     const k = 0.0021 * Math.min(1, this.fov / 65);
@@ -72,9 +78,9 @@ export class Player {
     const dir = _m.set(s, 0, -f); if (dir.lengthSq() > 1) dir.normalize(); dir.applyAxisAngle(UP, this.mode === 'drone' ? this.sy : this.yaw);
     const wish = dir.clone(), slow = this.raised ? 0.45 : 1;
     this.fov = damp(this.fov, this.fovTarget, 10, dt);
-    const space = K('Space'), jump = space && !this.held; this.held = space; // one hop per key press
-    if (this.mode === 'walk') this.jump(dt, jump);
-    if (this.mode === 'walk') this.walk(dt, wish, (fast ? 6.2 : 3) * slow); else {
+    if (!this.keys.has('KeyW')) this.dash = false;
+    const run = fast || this.dash; if (this.mode === 'walk') this.jump(dt, active, run && f);
+    if (this.mode === 'walk') this.walk(dt, wish, (run ? 6.2 : 3) * slow); else {
       const lift = (K('Space') ? 1 : 0) - (K('KeyC', 'ControlLeft') ? 1 : 0);
       if (this.auto && !this.auto.locked && (f || s || lift)) this.auto = null; // any stick input takes over with the current momentum
       if (this.auto) { if (active) this.glide(dt); } else {
@@ -108,8 +114,10 @@ export class Player {
     cam.fov = this.fov + this.kick; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   // The hop lifts the view only; feet keep following the ground, so walls, rails and altars stay out of reach.
-  jump(dt, start) {
-    if (start && !this.hop && !this.vy) { this.hopV = JUMP; this.onStep?.(); }
+  jump(dt, active, run) {
+    if (!active) this.want = 0;
+    if (this.want > 0 && !this.hop && !this.hopV) { this.hopV = run ? LEAP : JUMP; this.want = 0; this.onStep?.(); }
+    this.want = Math.max(0, this.want - dt);
     if (!this.hop && !this.hopV) return;
     this.hopV -= FALL * dt; this.hop += this.hopV * dt;
     _ray.origin.set(this.pos.x, this.eyeY, this.pos.z); _ray.direction.copy(UP); const roof = this.bvh.raycastFirst(_ray, THREE.DoubleSide);
