@@ -34,15 +34,17 @@ export function yaksha(b, { x, y = 0, z, ry, skin, armour, cloth = '#8c2b2f', cr
 
 const PAL = {
   yak: [['#3f8a5a', '#9a3034', '#e0aa3e'], ['#cfc5b0', '#2f5d8a', '#e0aa3e'], ['#8c5a9c', '#2e7058', '#e0aa3e']],
+  yakWhite: [['#ebe5d6', '#dfe3d2', '#b98a3a'], ['#e6dfcd', '#d8c9b0', '#4c8a68'], ['#f0eadc', '#cfd9cf', '#a8503a']],
+  monkeyWhite: [['#ebe5d6', '#d5ddcf', '#a8503a'], ['#efe9da', '#e0d2b8', '#4c8a68'], ['#e4dcc9', '#cdd5d6', '#b98a3a']],
   monkey: [['#eee6d4', '#3b6ea1', '#e0aa3e'], ['#4e8f6a', '#a5442f', '#e0aa3e'], ['#c98f55', '#2d6a55', '#e0aa3e']],
 };
 // Row of bearers along the four faces of a square terrace.
-export function bearers(b, kind, r, y, h, half, gap, spacing = 1.5) {
+export function bearers(b, kind, r, y, h, half, gap, spacing = 1.5, pal = kind) {
   for (let k = 0; k < 4; k++) b.at(0, y, 0, k * Math.PI / 2, 1, () => {
     const n = Math.floor((half - gap) / spacing);
     for (const s of [1, -1]) for (let i = 0; i < n; i++) {
       const c = (i + (s > 0 ? 0 : 1) + k) % 3;
-      b.instance(`bear${kind}${c}`, T(`bear${kind}${c}`, S.bearer(kind), PAL[kind][c]), 'painted', { x: s * (gap + (i + 0.5) * spacing), z: r, s: h });
+      b.instance(`bear${pal}${c}`, T(`bear${pal}${c}`, S.bearer(kind), PAL[pal][c]), 'painted', { x: s * (gap + (i + 0.5) * spacing), z: r, s: h });
     }
   });
 }
@@ -51,6 +53,18 @@ export function goldFigure(b, kind, x, y, z, ry, h) {
 }
 export function paintedFigure(b, kind, x, y, z, ry, h) {
   b.instance('paint' + kind, T('paint' + kind, S.celestial(kind), ['#efe6d2', '#3c7d64', '#dfab44']), 'painted', { x, y, z, ry, s: h });
+}
+export function garuda(b, x, y, z, ry, h) { b.instance('garuda', T('garuda', S.garuda(), ['#edb845', '#c98a2c', '#f6d684']), 'gilded', { x, y, z, ry, s: h }); }
+export function windRider(b, x, y, z, ry, h) { b.instance('rider', T('rider', S.windRider(), ['#f3efe4', '#d9ddcc', '#c9973c']), 'painted', { x, y, z, ry, s: h }); }
+export function hermit(b, x, y, z, ry, h) { b.instance('hermit', T('hermit', S.hermit(), ['#3d4643']), 'painted', { x, y, z, ry, s: h }); b.wall(h * 0.8, h, h * 0.7, x, y, z); }
+// The four life events shown in Wat Arun's mondops, simplified from the written descriptions. Floor at y=0, faces +z.
+export function lifeScene(b, event) {
+  const monk = (x, z, ry) => b.instance('disciple', T('disciple', S.disciple(), ['#e2b45a', '#b9762c']), 'gilded', { x, z, ry, s: 0.9 });
+  if (event === 'parinirvana') { b.box(3, 0.7, 1.2, 'goldFine', 0, 0, 0); b.instance('reclining', T('reclining', S.reclining(), ['#e8b650', '#a8752a', '#f6d684']), 'gilded', { y: 0.7, s: 2.9 }); for (const x of [-0.8, 0, 0.8]) monk(x, 1.15, Math.PI); return; }
+  if (event !== 'sermon') K.tree(b, -0.2, -0.9, 0.45);
+  if (event === 'birth') { goldFigure(b, 'deva', -0.35, 0.35, 0.1, 0, 2.3); goldFigure(b, 'deva', 0.95, 0.35, -0.2, -0.4, 1.7); standingBuddha(b, 0.45, 0.35, 0.8, 0, 0.95); b.box(3, 0.35, 2.4, 'goldFine', 0, 0, 0); return; }
+  b.box(1.9, 0.7, 1.3, 'goldFine', 0, 0, -0.2); goldBuddha(b, event === 'sermon' ? 'samadhi' : 'maravijaya', 0, 0.7, -0.2, 0, 1.6);
+  if (event === 'sermon') for (const [x, z] of [[-1.3, 0.7], [-0.7, 1.15], [0, 1.25], [0.7, 1.15], [1.3, 0.7]]) monk(x, z, Math.atan2(-x, -z));
 }
 export function indra(b, x, y, z, ry, s) { b.instance('indra', T('indra', S.erawan(), ['#e6e1d3', '#a23a35', '#dfab44', '#3f9a74']), 'painted', { x, y, z, ry, s }); }
 export function bronzeLion(b, x, y, z, ry, s) {
@@ -65,7 +79,7 @@ export function standingBuddha(b, x, y, z, ry, h) { b.instance('standing', T('st
 
 /* Ordination/assembly hall. Local +z is the front; walls at ±hw, ±hl; floor at y=ph. */
 export function hall(b, o) {
-  const { hw, hl, ph, wh, porch = 5, aisle = 3, base = 'white', wall = 'white', col = 'white', capMat = 'goldPlain', colR = 0.42, roofH = 9, parts, sideDoors = true, field, border, interior = true, windows = 6, stairMat = 'marble', door = [2, 4.3], layers = 3, pediment = 'gold', winSpire = true, trim = 'gold', spacing = 4 } = o;
+  const { hw, hl, ph, wh, porch = 5, aisle = 3, base = 'white', wall = 'white', col = 'white', capMat = 'goldPlain', colR = 0.42, roofH = 9, parts, figure, sideDoors = true, field, border, interior = true, windows = 6, stairMat = 'marble', door = [2, 4.3], layers = 3, pediment = 'gold', winSpire = true, trim = 'gold', spacing = 4 } = o;
   const px = hw + aisle + 1, pz = hl + porch + 1.4, th = 0.7, dx = hw * 0.52, [dw, dh] = door;
   b.box(px * 2 + 0.5, 0.35, pz * 2 + 0.5, 'marble', 0, 0, 0); b.box(px * 2, ph - 0.35, pz * 2, base, 0, 0.35, 0); b.box(px * 2 + 0.3, 0.16, pz * 2 + 0.3, 'marble', 0, ph - 0.16, 0);
   const T0 = ph;
@@ -97,7 +111,7 @@ export function hall(b, o) {
     b.interior(0, T0 - 0.5, 0, hw * 2, wh, hl * 2, { name: o.name, edu: o.edu }); b.nofly(0, 0, 0, hw * 2 + 0.6, T0 + wh, hl * 2 + 0.6);
   }
   b.at(0, T0 + wh, 0, 0, 1, () => K.thaiRoof(b, { parts: parts || [
-    { L: cz * 2 * 0.62, W: cx + 1.4, H: roofH, y: 0.9 }, { L: cz * 2 * 0.84, W: cx + 1.4, H: roofH - 1.1, y: 0.4 }, { L: cz * 2 + 2.4, W: cx + 1.4, H: roofH - 2.2, y: -0.1 }], field, border, layers, pediment, trim }));
+    { L: cz * 2 * 0.62, W: cx + 1.4, H: roofH, y: 0.9 }, { L: cz * 2 * 0.84, W: cx + 1.4, H: roofH - 1.1, y: 0.4 }, { L: cz * 2 + 2.4, W: cx + 1.4, H: roofH - 2.2, y: -0.1 }], field, border, layers, pediment, trim, figure }));
 }
 
 // Straight run of covered gallery along local z; outer wall at +x, open to -x.
@@ -113,7 +127,7 @@ export function gallery(b, x, z, ry, len, { murals = false, buddhas = false, fie
   });
 }
 
-export function sala(b, x, z, ry, { field = 'roofBlue', border = 'roofOrange', L = 6, W = 2.4, col = 'whiteGlass', id } = {}) {
+export function sala(b, x, z, ry, { field = 'roofBlue', border = 'roofOrange', L = 6, W = 2.4, col = 'white', id } = {}) {
   b.at(x, 0, z, ry, 1, () => {
     b.box(W * 2 + 0.6, 0.5, L + 0.6, 'marble', 0, 0, 0);
     for (const s of [1, -1]) for (let i = 0; i < 3; i++) K.column(b, s * (W - 0.3), -L / 2 + 0.4 + (L - 0.8) * i / 2, 0.5, 3.4, 0.2, col);

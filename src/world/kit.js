@@ -2,7 +2,7 @@ import { litAtNight } from '../core/night.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
-import { celestial, tint } from './sculpt.js';
+import { celestial, garuda, emblem, tint } from './sculpt.js';
 
 const V3 = THREE.Vector3;
 
@@ -32,12 +32,14 @@ export function materials() {
     goldTile: std(T.glassMosaic('#efab3a', '#f6c55c', 9), 1.2, { roughness: 0.24, metalness: 0.9 }), goldPlain: std(null, 1, { color: '#e8a63c', roughness: 0.28, metalness: 0.92 }),
     greenGlass: glass('#1f6d4c'), blueGlass: glass('#1d3f86'), redGlass: glass('#8d1f24'), whiteGlass: glass('#cfd8d2'), blueTile: std(T.glassMosaic('#4a7fae', '#e9e4d2', 12), 2, { roughness: 0.3 }),
     roofOrange: roof('#b9501f'), roofGreen: roof('#1f5c3f'), roofBlue: roof('#27467f'), roofYellow: roof('#d09a2c'), roofRed: roof('#96301e'),
+    terracotta: std(T.plaster('#7d3527'), 1, { roughness: 0.6 }), doorGreen: std(null, 1, { color: '#1d4a36', roughness: 0.45 }), pantheonTile: std(T.glassMosaic('#2f4a94', '#8f9bc4', 21), 1.3, { roughness: 0.3, metalness: 0.15 }),
     wood: std(null, 1, { color: '#54160f', roughness: 0.5 }), black: std(null, 1, { color: '#17130f', roughness: 0.35 }), ceiling: std(T.ceilingStars(), 3, { roughness: 0.6 }),
-    emerald: new THREE.MeshPhysicalMaterial({ color: '#0f6b46', roughness: 0.16, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#052c1b', emissiveIntensity: 0.7 }),
+    emerald: new THREE.MeshPhysicalMaterial({ color: '#38502c', roughness: 0.16, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#0c2413', emissiveIntensity: 0.6 }),
     painted: std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), gilded: std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
     bark: std(null, 1, { color: '#5b4632', roughness: 1 }), khmer: std(T.plaster('#a39d8c'), 1.5, { roughness: 0.95 }),
   };
   ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { const m = mats['prang' + i] = mats.porcelainFine.clone(); m.color.set(c); });
+  mats.pantheonPrang = mats.porcelainFine.clone(); mats.pantheonPrang.color.set('#bcc98e');
   mats.leaf = leafMaterial();
   mats.city = std(T.windows(), 1, { roughness: 0.9 }); mats.land = std(null, 1, { color: '#7d8173', roughness: 1 });
   const ground = ['paving', 'grass', 'marble', 'marbleFloor'];
@@ -267,7 +269,7 @@ const chofaGeo = (() => { let g; return () => g ||= (() => {
 
 /* Thai gabled roof with telescoped sections. Ridge runs along local z; y=0 is the eave of the lowest layer.
  * parts: [{ L, W, H, y }] central (highest) first; W is half-width. */
-export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen', layers = 3, trim = 'gold', pediment = 'gold', scale = 1, ends = [1, -1] }) {
+export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen', layers = 3, trim = 'gold', pediment = 'gold', scale = 1, ends = [1, -1], figure = 'kinnari' }) {
   const N = 5, cuts = layers === 3 ? [[0, 0.44], [0.41, 0.74], [0.71, 1]] : layers === 2 ? [[0, 0.6], [0.56, 1]] : [[0, 1]];
   for (const { L, W, H, y } of parts) {
     const curve = (t, k) => [W * t, y + H * Math.pow(1 - t, 1.28) - k * 0.32 * scale];
@@ -306,13 +308,14 @@ export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen',
         const g = new THREE.ShapeGeometry(s);
         b.add(g, pediment, { z: e * (L / 2 - 0.5 * scale), ry: e > 0 ? 0 : Math.PI, collide: true });
         b.box(hw[0] * 2, 0.35 * scale, 0.5 * scale, trim, 0, hw[1] - 0.3 * scale, e * (L / 2 - 0.55 * scale), { collide: false });
-        b.instance('pedfig', pedFig(), 'gilded', { x: 0, y: hw[1] + H * 0.06, z: e * (L / 2 - 0.42 * scale), ry: e > 0 ? 0 : Math.PI, s: H * 0.44 });
+        b.instance('ped' + figure, pedFig(figure), 'gilded', { x: 0, y: hw[1] + H * 0.06, z: e * (L / 2 - 0.42 * scale), ry: e > 0 ? 0 : Math.PI, s: H * 0.44 });
       }
     }
   }
 }
-let _teeth, _ped;
-const pedFig = () => (_ped ||= tint(celestial('kinnari', 26), ['#f0c050', '#dc9a34', '#f8d880']));
+let _teeth; const _ped = {};
+// Gable centrepiece: kinnari | deva | garuda | unalom | viman | crown
+const pedFig = (k) => (_ped[k] ||= tint(k === 'kinnari' || k === 'deva' ? celestial(k, 26) : k === 'garuda' ? garuda(34) : emblem(k), ['#f0c050', '#dc9a34', '#f8d880']));
 const teethGeo = () => (_teeth ||= new THREE.ConeGeometry(0.11, 0.5, 4, 1).toNonIndexed());
 
 // Square column with redented corners, lotus capital.
@@ -320,7 +323,7 @@ const colCache = {};
 export function column(b, x, z, y, h, r, mat, { capMat = 'goldPlain', collide = true } = {}) {
   const key = `col${mat}${h.toFixed(2)}${r}`;
   colCache[key] ||= [prism(redent(1, 0.22), [[r * 1.5, 0], [r * 1.5, 0.18], [r * 1.2, 0.4], [r, 0.5], [r * 0.9, h - 1]], { cap: false }),
-    prism(redent(1, 0.22), [[r * 0.9, h - 1], [r * 1.05, h - 0.95], [r * 0.95, h - 0.85], [r * 1.5, h - 0.2], [r * 1.5, h]])];
+    prism(redent(1, 0.22), [[r * 0.9, h - 1], [r * 1.05, h - 0.95], [r * 0.95, h - 0.85], [r * 1.28, h - 0.2], [r * 1.3, h]])];
   b.instance(key, colCache[key][0], mat, { x, y, z }); b.instance(key + 'c', colCache[key][1], capMat, { x, y, z });
   if (collide) b.wall(r * 2, h, r * 2, x, y, z);
 }
@@ -383,14 +386,26 @@ export function mondopSpire(r, H, tiers = 6) {
   return p;
 }
 
+// Mondop spire with a row of small gables standing on the edge of every tier.
+let _bai;
+export function tieredRoof(b, section, r, H, tiers, mat, y = 0) {
+  b.prism(section, mondopSpire(r, H, tiers), mat, { y });
+  _bai ||= (() => { const s = new THREE.Shape(); s.moveTo(-0.5, 0); s.quadraticCurveTo(-0.36, 0.45, 0, 1.25); s.quadraticCurveTo(0.36, 0.45, 0.5, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false, curveSegments: 3 }); })();
+  for (let i = 0, h = 0; i < tiers; i++) {
+    const q = r * Math.pow(1 - i / (tiers + 1.6), 1.15) * 1.08, d = H * 0.5 / tiers * (1.25 - i * 0.07), w = q * 0.72, n = Math.max(3, 2 * Math.round(w / (d * 0.5)) + 1);
+    for (let k = 0; k < 4; k++) b.at(0, y + h + d * 0.1, 0, k * Math.PI / 2, 1, () => { for (let j = 0; j < n; j++) { const big = j === (n - 1) / 2 ? 1.3 : 0.85; b.instance('bai', _bai, 'goldPlain', { x: -w + 2 * w * j / (n - 1), z: q - 0.12, s: d * 0.48 * big }); } });
+    h += d;
+  }
+}
+
 // Bell-shaped Ayutthaya chedi; unit radius at the base, returns profile scaled by r.
 export function chediProfile(r, h) {
   const p = []; let y = 0;
   const step = (q, d) => { p.push([q * r, y * h]); y += d; p.push([q * r, y * h]); };
   step(1, 0.03); step(0.95, 0.03); step(0.9, 0.035);
   for (const q of [0.84, 0.78, 0.72]) { p.push([q * r * 0.96, y * h], [q * r, (y + 0.012) * h], [q * r, (y + 0.026) * h], [q * r * 0.95, (y + 0.038) * h]); y += 0.042; }
-  for (let i = 0; i <= 10; i++) { const t = i / 10; p.push([r * (0.66 - 0.1 * t - 0.2 * Math.pow(t, 5) + 0.06 * Math.pow(1 - t, 6)), (y + 0.2 * t) * h]); }
-  y += 0.2; step(0.3, 0.045); step(0.2, 0.04);
+  for (let i = 0; i <= 12; i++) { const t = i / 12; p.push([r * (0.61 - 0.13 * t - 0.14 * Math.pow(t, 7) + 0.07 * Math.pow(1 - t, 6)), (y + 0.26 * t) * h]); }
+  y += 0.26; step(0.29, 0.045); step(0.2, 0.04);
   for (let i = 0; i < 16; i++) { const q = 0.215 * (1 - i / 21); p.push([r * q * 0.8, y * h], [r * q, (y + 0.006) * h], [r * q * 0.8, (y + 0.015) * h]); y += 0.0165; }
   p.push([r * 0.045, y * h], [r * 0.03, 0.96 * h], [r * 0.035, 0.97 * h], [0.001, h]);
   return p;
@@ -449,12 +464,17 @@ export function stairs(b, x, y, z, ry, w, rise, run, mat = 'white', rail = null)
   });
 }
 
+let _jar; const jarGeo = () => (_jar ||= lathe([[0.18, 0], [0.3, 0.1], [0.36, 0.24], [0.33, 0.36], [0.17, 0.44], [0.25, 0.5], [0.22, 0.58], [0.12, 0.64], [0.15, 0.7], [0.02, 0.92]], 10));
 // Low balustrade between two points.
 export function balustrade(b, x0, z0, x1, z1, y, mat = 'white', h = 0.95) {
   const l = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0);
   b.at((x0 + x1) / 2, y, (z0 + z1) / 2, ry, 1, () => {
     b.box(l, 0.22, 0.4, mat, 0, 0, 0); b.box(l, h - 0.42, 0.22, 'greenGranite', 0, 0.22, 0); b.box(l, 0.2, 0.42, mat, 0, h - 0.2, 0);
     const n = Math.max(1, Math.round(l / 3));
-    for (let i = 0; i <= n; i++) b.prism(SQUARE, [[0.26, 0], [0.26, h + 0.1], [0.32, h + 0.16], [0.2, h + 0.3], [0.02, h + 0.62]], mat, { x: -l / 2 + l * i / n, collide: false });
+    const jar = mat === 'porcelainFine'; // Wat Arun's parapet posts carry red clay jars
+    for (let i = 0; i <= n; i++) {
+      const x = -l / 2 + l * i / n; b.prism(SQUARE, jar ? [[0.26, 0], [0.26, h + 0.1], [0.32, h + 0.16], [0.3, h + 0.2]] : [[0.26, 0], [0.26, h + 0.1], [0.32, h + 0.16], [0.2, h + 0.3], [0.02, h + 0.62]], mat, { x, collide: false });
+      if (jar) b.instance('jar', jarGeo(), 'terracotta', { x, y: h + 0.2 });
+    }
   });
 }

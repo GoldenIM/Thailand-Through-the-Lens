@@ -1,24 +1,44 @@
 import * as THREE from 'three';
 import { waterNormal } from '../world/textures.js';
 import { NIGHT } from './night.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+// Film look carried over from the owner's Robot Tranform game: soft bloom, colour lift, gentle S-curve, vignette and grain.
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uSat: { value: 1 }, uLift: { value: new THREE.Vector3(1, 1, 1) } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float uT, uSat; uniform vec3 uLift;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uT) * 43758.5453); }
+    void main(){ vec2 c = u - .5; float r = dot(c, c); vec3 k = texture2D(tDiffuse, u).rgb;
+      float l = dot(k, vec3(.2126,.7152,.0722)); k = mix(vec3(l), k, uSat) * uLift; k = mix(k, k*k*(3.-2.*k), .28);
+      k *= 1. - smoothstep(.16, .62, r) * .36; k += (h(u * vec2(917.,613.)) - .5) * .016; gl_FragColor = vec4(k, 1.); }`,
+};
 
 export const LIGHTS = {
-  dawn: { th: 'รุ่งอรุณ', el: 9, az: 78, sun: '#ffc08a', power: 3.0, zen: '#5b7fb4', hor: '#f6c9a4', env: 0.75, fog: '#d9bfae', fd: 0.0024, exp: 0.95 },
-  day: { th: 'กลางวัน', el: 52, az: 140, sun: '#fff3df', power: 3.6, zen: '#4a80bd', hor: '#c9dfee', env: 0.72, fog: '#c4d8e6', fd: 0.0020, exp: 0.86 },
-  golden: { th: 'แสงทองยามเย็น', el: 16, az: 246, sun: '#ffb060', power: 3.9, zen: '#4e6fa6', hor: '#f8c98a', env: 0.75, fog: '#dcbd98', fd: 0.0022, exp: 0.95 },
-  night: { th: 'ค่ำคืนเปิดไฟวัด', el: 34, az: 118, sun: '#8fa6d8', power: 0.42, zen: '#101b38', hor: '#5b4a5c', env: 0.55, fog: '#3b3446', fd: 0.0021, exp: 1.05, night: 1 },
+  dawn: { th: 'รุ่งอรุณ', el: 9, az: 78, sun: '#ffc08a', power: 4.2, zen: '#4f78b8', hor: '#f7c39a', env: 0.85, fog: '#dcb39a', fd: 0.0024, exp: 0.92, hemi: 0.35, sat: 1.08, lift: [1.02, 1, 0.98], bloom: 0.3 },
+  day: { th: 'กลางวัน', el: 52, az: 140, sun: '#ffdcb4', power: 5, zen: '#3f76c2', hor: '#e0d5cd', env: 0.85, fog: '#cfc4bb', fd: 0.0014, exp: 0.8, hemi: 0, sat: 1.08, lift: [1.02, 1, 0.97], bloom: 0.24 },
+  golden: { th: 'แสงทองยามเย็น', el: 16, az: 246, sun: '#ffb060', power: 5, zen: '#46659f', hor: '#f8b878', env: 0.75, fog: '#d9a883', fd: 0.0023, exp: 0.9, hemi: 0.5, sat: 1.08, lift: [1.02, 1, 0.97], bloom: 0.32 },
+  night: { th: 'ค่ำคืนเปิดไฟวัด', el: 34, az: 118, sun: '#8fa6d8', power: 0.8, zen: '#0d1a3c', hor: '#4a4664', env: 0.62, fog: '#2a2c46', fd: 0.0021, exp: 1.08, night: 1, hemi: 0, sat: 1.1, lift: [0.97, 1, 1.06], bloom: 0.32 },
 };
 
 export class Engine {
   constructor(canvas) {
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.08, 1800);
     this.sun = new THREE.DirectionalLight(); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(4096, 4096); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06;
-    this.scene.add(this.sun, this.sun.target);
+    this.sun.shadow.radius = 2.6; this.hemi = new THREE.HemisphereLight('#a9bddc', '#5a4a44', 0); this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
+    this.comp.addPass(this.view = new RenderPass(this.scene, this.camera)); this.comp.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.24, 0.55, 1.3));
+    const hp = this.bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace('65504.0', '2.4'); // sun glints on gold glow without washing out the view
+    this.comp.addPass(new OutputPass()); this.comp.addPass(this.grade = new ShaderPass(GRADE));
     this.sky = this.makeSky(); this.scene.add(this.sky);
     this.pmrem = new THREE.PMREMGenerator(r);
     this.waterTime = { value: 0 };
@@ -26,7 +46,7 @@ export class Engine {
     addEventListener('resize', () => this.resize()); this.resize();
   }
   resize() {
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.lite ? 1 : Math.min(devicePixelRatio, 1.75));
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix();
   }
@@ -62,7 +82,8 @@ export class Engine {
     NIGHT.night.value = L.night || 0; const sc = this.shadowCenter; if (sc) NIGHT.flood.value.set(sc.x, sc.y, sc.z, this.shadowRadius);
     this.sun.color.set(L.sun); this.sun.intensity = L.power; this.dir = dir;
     this.scene.fog = new THREE.FogExp2(L.fog, L.fd);
-    this.renderer.toneMappingExposure = L.exp;
+    this.renderer.toneMappingExposure = L.exp; this.hemi.intensity = L.hemi; this.bloom.strength = L.bloom;
+    this.grade.uniforms.uSat.value = L.sat; this.grade.uniforms.uLift.value.set(...L.lift);
     const s = new THREE.Scene(); s.add(this.sky);
     this.env?.dispose(); this.env = this.pmrem.fromScene(s, 0, 0.1, 10); this.scene.environment = this.env.texture;
     this.scene.add(this.sky);
@@ -93,6 +114,12 @@ export class Engine {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; p.name = 'water';
     return p;
   }
-  update(dt) { this.waterTime.value += dt; this.sky.material.uniforms.time.value += dt; this.scene.environmentIntensity = this.L.env * this.ambient; }
-  render(cam = this.camera) { this.renderer.render(this.scene, cam); }
+  update(dt) {
+    if (!this.lite && dt > 0.045 && dt < 0.1) { if ((this.slow = (this.slow || 0) + dt) > 5) { this.lite = true; this.bloom.enabled = false; this.resize(); } } else this.slow = Math.max(0, (this.slow || 0) - dt); // weak graphics card: drop the glow and the extra pixels
+    this.waterTime.value += dt; this.sky.material.uniforms.time.value += dt; this.scene.environmentIntensity = this.L.env * this.ambient; this.hemi.intensity = this.L.hemi * this.ambient; this.bloom.strength = this.L.bloom * (0.1 + 0.9 * Math.max(0, this.ambient - 0.38) / 0.62); } // indoors the lamps already light the gold
+  render(cam = this.camera) {
+    const s = this.renderer.getDrawingBufferSize(this.size ||= new THREE.Vector2());
+    if (s.x !== this.cw || s.y !== this.ch) { this.cw = s.x; this.ch = s.y; this.comp.setPixelRatio(1); this.comp.setSize(s.x, s.y); }
+    this.view.camera = cam; this.grade.uniforms.uT.value = this.waterTime.value % 100; this.comp.render(0);
+  }
 }

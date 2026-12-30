@@ -33,14 +33,15 @@ const ring = (r, y, n, s, z0 = -0.005) => Array.from({ length: n }, (_, i) => { 
 function hot() {
   const g = new THREE.Group(), M = materials();
   const jewels = sculpt([
-    ell([0, 0.69, 0], [0.135, 0.02, 0.115], 0, 0.01), ell([0, 0.655, 0.045], [0.165, 0.028, 0.095], 1, 0.01), ell([0, 0.62, 0.07], [0.15, 0.022, 0.08], 0, 0.01),
+    ell([0, 0.69, 0], [0.135, 0.02, 0.115], 0, 0.01), ell([0, 0.655, 0.045], [0.165, 0.028, 0.095], 0, 0.01), cap([0.15, 0.66, 0.075], [0.01, 0.52, 0.138], 0.024, 0.026, 0, 0.01), cap([0.01, 0.52, 0.138], [-0.13, 0.36, 0.1], 0.026, 0.022, 0, 0.01), ell([0, 0.62, 0.07], [0.15, 0.022, 0.08], 0, 0.01),
     ell([0, 0.55, 0.132], [0.045, 0.055, 0.016], 0, 0.01), ell([0, 0.55, 0.146], [0.022, 0.028, 0.01], 1, 0.003),
     ...mirror([
       cap([0.13, 0.67, 0.05], [0.02, 0.56, 0.135], 0.011, 0.011, 0, 0.01), cap([0.02, 0.55, 0.137], [0.14, 0.36, 0.09], 0.011, 0.011, 0, 0.01),
       cap([0.17, 0.69, 0], [0.31, 0.745, -0.02], 0.045, 0.006, 0, 0.03), ell([0.215, 0.665, 0], [0.075, 0.045, 0.075], 0, 0.03),
       ell([0.245, 0.52, 0], [0.068, 0.02, 0.068], 0, 0.01), cap([0.27, 0.53, 0.045], [0.28, 0.6, 0.06], 0.02, 0.004, 0, 0.01), ell([0.15, 0.285, 0.13], [0.05, 0.05, 0.05], 0, 0.01), ell([0.12, 0.262, 0.17], [0.045, 0.045, 0.03], 2, 0.006),
       cap([0.38, 0.15, 0.17], [0.4, 0.05, 0.22], 0.07, 0.06, 0, 0.03), cap([0.1, 0.095, 0.352], [0.3, 0.09, 0.262], 0.032, 0.036, 0, 0.02),
-      cap([0.1, 0.93, 0.01], [0.155, 1.06, -0.02], 0.022, 0.004, 0, 0.015), cap([0.105, 0.85, 0.0], [0.115, 0.76, 0.01], 0.014, 0.022, 0, 0.01),
+      cap([0.1, 0.93, 0.01], [0.155, 1.06, -0.02], 0.022, 0.004, 0, 0.015), cap([0.26, 0.54, 0.05], [0.36, 0.76, 0.04], 0.008, 0.007, 0, 0.005), ...[[0.4, 0.85], [0.46, 0.79], [0.33, 0.82], [0.42, 0.72]].map(([lx, ly]) => cap([0.36, 0.76, 0.04], [lx, ly, 0.04], 0.018, 0.005, 0, 0.012)), // gold sprigs on the arms, photo 18-01
+      cap([0.105, 0.85, 0.0], [0.115, 0.76, 0.01], 0.014, 0.022, 0, 0.01),
     ]),
     ell([0, 0.325, 0.0], [0.17, 0.028, 0.155], 0, 0.01), ell([0, 0.325, 0.15], [0.05, 0.035, 0.018], 1, 0.004), box([0, 0.12, 0.35], [0.055, 0.1, 0.02], 0, 0.02, 0.015), ell([0, 0.12, 0.372], [0.025, 0.05, 0.01], 1, 0.003),
   ], 130);
@@ -57,7 +58,7 @@ function hot() {
 
 const robe = (x, y) => { // open side: right shoulder and arm bare
   const s = ((x + 0.2) * 0.34 - (y - 0.38) * 0.27) / 0.434;
-  return Math.min(Math.max(y - 0.715, -s, -0.23 - x), y - 0.185);
+  return Math.min(Math.max(y - 0.715, -s, -0.23 - x), Math.max(y - 0.185, 0.13 - Math.abs(x))); // the crossed shins stay bare, as in photo 19-01
 };
 function headdress(g, base, beads, color) {
   const M = materials(), p = [[0.108, 0.94], [0.116, 0.945], [0.116, 0.965], [0.112, 0.975], [0.108, 1.01], [0.088, 1.05], [0.064, 1.075], [0.066, 1.085], [0.054, 1.12], [0.036, 1.155], [0.026, 1.17], [0.028, 1.18], [0.014, 1.23], [0.002, 1.32]];
@@ -68,18 +69,39 @@ function headdress(g, base, beads, color) {
 }
 function rain() {
   const g = new THREE.Group();
-  g.add(mesh(tint(cache.robe ||= drape(0.014, robe, 120), [GOLD, RUBY]), gem()));
+  g.add(mesh(tint(cache.robe ||= drape(0.014, robe, 120), [GOLD, PALE]), gem()));
   const sash = sculpt([box([0.1, 0.53, 0.128], [0.036, 0.2, 0.014], 0, 0.01, 0.01), box([0.1, 0.53, 0.14], [0.022, 0.185, 0.008], 1, 0.004, 0.006)], 60);
-  g.add(mesh(tint(sash, [PALE, SAPPHIRE]), gem()));
-  headdress(g, new THREE.MeshStandardMaterial({ color: SAPPHIRE, roughness: 0.18, metalness: 0.4 }), '#2f62d8', PALE);
+  g.add(mesh(tint(sash, [PALE, GOLD]), gem()));
+  headdress(g, materials().goldFine, PALE, '#2f62d8');
   return g;
 }
+// Winter: an open-work gold shawl over both shoulders, flaring to the knees and meeting at the front (photos 20-01, 20-02).
+const mix = (pts, y) => { for (let i = 1; i < pts.length; i++) if (y >= pts[i][0]) { const [y0, v0] = pts[i - 1], [y1, v1] = pts[i], k = (y - y1) / (y0 - y1); return v1 + (v0 - v1) * k * k * (3 - 2 * k); } return pts.at(-1)[1]; };
+const HALF = [[0.76, 0.085], [0.72, 0.21], [0.66, 0.3], [0.55, 0.35], [0.4, 0.42], [0.2, 0.545], [-0.06, 0.6]], FRONT = [[0.76, 0.075], [0.72, 0.13], [0.66, 0.165], [0.56, 0.2], [0.38, 0.29], [0.24, 0.365], [0.1, 0.43], [-0.06, 0.45]], BACK = [[0.76, 0.075], [0.72, 0.105], [0.66, 0.135], [0.5, 0.19], [0.2, 0.23], [-0.06, 0.25]];
+const shawlAt = (u, v) => { // u: -1..1 from one front edge round the back to the other, v: 0 neck..1 hem
+  const hem = 0.045 - 0.075 * Math.exp(-Math.pow((Math.abs(u) - 0.68) / 0.13, 2)), y = 0.745 + (hem - 0.745) * v, gap = 0.012 + 0.16 * Math.pow(1 - v, 5);
+  const a = Math.PI / 2 + gap + (u + 1) / 2 * (Math.PI * 2 - gap * 2), c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.pow(Math.abs(c), 2.7) + Math.pow(Math.abs(s), 2.7), 1 / 2.7), fold = 1 + 0.016 * v * Math.sin(a * 13);
+  return [mix(HALF, y) * c * q * fold, y, (s > 0 ? mix(FRONT, y) : mix(BACK, y)) * s * q * fold];
+};
+function shawlGeo() {
+  const nu = 200, nv = 64, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { pos.push(...shawlAt(i / nu * 2 - 1, j / nv)); uv.push(i / nu * 62, j / nv * 23); }
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i; idx.push(k, k + 1, k + nu + 1, k + 1, k + nu + 2, k + nu + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function netTexture() { // beaded gold lattice with darker openings, drawn from observation
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#a56a20'; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = '#f3c45c'; x.lineWidth = 15; for (const s of [-128, 0, 128]) { x.beginPath(); x.moveTo(s, 0); x.lineTo(s + 128, 128); x.moveTo(s + 128, 0); x.lineTo(s, 128); x.stroke(); }
+  x.fillStyle = '#ffe39a'; for (const [px, py] of [[0, 0], [128, 0], [0, 128], [128, 128], [64, 64]]) { x.beginPath(); x.arc(px, py, 17, 0, 7); x.fill(); }
+  for (const [px, py, f] of [[64, 0, '#a3262c'], [64, 128, '#a3262c'], [0, 64, '#3f7a4a'], [128, 64, '#3f7a4a']]) { x.fillStyle = f; x.beginPath(); x.arc(px, py, 9, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function cool() {
-  const g = rain(); g.remove(...g.children.slice(2)); // the gold mesh mantle goes over the rainy-season robe
-  const cape = (x, y, z) => Math.max(y - 0.7, z > 0.02 ? 0.035 + Math.max(0, 0.5 - y) * 0.16 - Math.abs(x) : -1);
-  const m = gem().clone(); m.normalMap = materials().goldTile.normalMap; m.normalScale.set(1, 1); m.roughness = 0.34;
-  g.add(mesh(tint(cache.cape ||= drape(0.034, cape, 120, 0.018), ['#f0c050', RUBY]), m));
-  headdress(g, materials().goldFine, DIAMOND, RUBY);
+  const g = new THREE.Group(), map = (cache.net ||= netTexture()), M = materials();
+  g.add(mesh(cache.shawl ||= shawlGeo(), (cache.netM ||= new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.5, roughness: 0.36, metalness: 0.72, side: THREE.DoubleSide }))));
+  const edge = (f, n, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, i) => { const [x, y, z] = f(i / n), l = Math.hypot(x, z) || 1; return new THREE.Vector3(x + x / l * 0.004, y, z + z / l * 0.004); })), n, r, 6);
+  for (const [f, n, r] of [[(t) => shawlAt(t * 2 - 1, 1), 160, 0.011], [(t) => shawlAt(t * 2 - 1, 0.88), 160, 0.006], [(t) => shawlAt(-1, t), 40, 0.011], [(t) => shawlAt(1, t), 40, 0.011], [(t) => shawlAt(-0.955, t * 0.88), 40, 0.005], [(t) => shawlAt(0.955, t * 0.88), 40, 0.005], [(t) => shawlAt(t * 2 - 1, 0), 60, 0.01]]) g.add(mesh(edge(f, n, r), M.goldPlain));
+  headdress(g, M.goldFine, PALE, RUBY);
   return g;
 }
 

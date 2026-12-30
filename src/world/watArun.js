@@ -8,7 +8,7 @@ const R3 = K.redent(3, 0.075), R2 = K.redent(2, 0.11), OCT = K.poly(8);
 function terrace(b, r, y0, y1, kind, gap) {
   const h = y1 - y0;
   b.prism(R3, [...K.moulding(r, y0, h * 0.46, 0.35), [r - 0.6, y0 + h * 0.46], [r - 0.6, y0 + h * 0.86], [r + 0.15, y0 + h * 0.89], [r + 0.3, y0 + h * 0.95], [r + 0.3, y1]], 'porcelain');
-  P.bearers(b, kind, r - 0.18, y0 + h * 0.46, h * 0.415, r * 0.77, gap, 1.45);
+  P.bearers(b, kind, r - 0.18, y0 + h * 0.46, h * 0.415, r * 0.77, gap, 1.45, kind + 'White');
 }
 function parapet(b, r, y, gap) {
   const f = r * 0.78;
@@ -49,16 +49,16 @@ function centralPrang(b) {
   terrace(b, 18, 0.9, 5.7, 'yak', 2); parapet(b, 17.7, 5.7, 1.7);
   terrace(b, 12.6, 5.7, 11, 'yak', 1.8); parapet(b, 12.3, 11, 1.5);
   terrace(b, 9.6, 11, 16.2, 'monkey', 1.5);
-  b.prism(R3, [...K.moulding(8.2, 16.2, 2.6, 0.45), ...K.moulding(7.5, 18.8, 2.2, 0.4), ...K.moulding(6.9, 21, 2, 0.35), [6, 23], [5.8, 31], [6.3, 31.6], [6.9, 32.4], [6.9, 33], [6, 33.6], [5.7, 34]], 'porcelain');
-  P.bearers(b, 'monkey', 6.6, 23, 1.2, 4.6, 2.9, 1.0);
+  b.prism(R3, [...K.moulding(7.9, 16.2, 2.4, 0.4), ...K.moulding(6.9, 18.6, 2.3, 0.36), ...K.moulding(6, 20.9, 2.1, 0.32), [5, 23], [4.6, 31], [5, 31.6], [5.5, 32.4], [5.5, 33], [4.8, 33.6], [4.5, 34]], 'porcelain');
+  P.bearers(b, 'monkey', 5.6, 23, 1.2, 4.3, 2.6, 0.85, 'monkeyWhite');
   for (let k = 0; k < 4; k++) b.at(0, 23, 0, k * Math.PI / 2, 1, () => {
-    b.at(0, 0, 5.6, 0, 1, () => {
+    b.at(0, 0, 4.4, 0, 1, () => {
       b.box(5, 1.2, 3, 'porcelainFine', 0, 0, 1.4);
       b.at(0, 1.2, 0, 0, 1, () => niche(b, 4.6, 4.8, 2.4, () => { P.indra(b, 0, 0, 1.5, 0, 2.3); b.scan('wa_indra', 0, 2.3, 1.6, 4.4, 5, 2.6, { max: 75 }); }));
       b.at(0, 8.4, 0.4, 0, 1, () => { b.prism(R2, K.moulding(1.1, 0, 1.2, 0.2), 'porcelainFine'); b.at(0, 1.2, 0, 0, 1, () => b.prism(R2, K.prangProfile(0.95, 4.2, 5), 'porcelainDark')); K.trident(b, 0, 5.6, 0, 0.35); });
     });
   });
-  b.at(0, 34, 0, 0, 1, () => { tower(b, 5.6, 26, 7); K.trident(b, 0, 26.6, 0, 1.35); b.lathe(K.crownProfile(0.5, 1.6), 'goldPlain', { y: 31, seg: 12, collide: false }); });
+  b.at(0, 34, 0, 0, 1, () => { tower(b, 4.4, 26, 7); K.trident(b, 0, 26.6, 0, 1.2); b.lathe(K.crownProfile(0.5, 1.6), 'goldPlain', { y: 31, seg: 12, collide: false }); });
   b.scan('wa_prang', 0, 34, 0, 17, 66, 17, { max: 170 });
   for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => { for (const s of [1, -1]) {
     b.scan('wa_bearers', s * 6, 9.2, 12.6, 8, 2.8, 1.2, { max: 22 }); b.scan('wa_bearers', s * 8.4, 4.1, 18, 11, 2.4, 1.2, { max: 22 });
@@ -70,10 +70,10 @@ function satellite(b, x, z) {
   b.at(x, 0.9, z, 0, 1, () => {
     b.prism(OCT, [[4.6, 0], [4.6, 0.7], [4.2, 0.8], [4.2, 2.4], [4.5, 2.6], [4.5, 2.9]], 'porcelain');
     b.prism(R2, [...K.moulding(3.4, 2.9, 1.7, 0.3), [2.8, 4.6], [2.8, 5.6], [3.1, 5.8], ...K.moulding(2.7, 5.8, 1.5, 0.28), ...K.moulding(2.3, 7.3, 1.3, 0.25), [1.95, 8.6], [1.9, 12], [2.3, 12.5], [2.3, 12.9]], 'porcelain');
-    P.bearers(b, 'yak', 2.95, 4.6, 1.05, 2.2, 0.1, 0.95);
+    P.bearers(b, 'yak', 2.95, 4.6, 1.05, 2.2, 0.1, 0.95, 'yakWhite');
     for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => {
       b.box(1.2, 1.35, 0.12, 'redwall', 0, 0.9, 4.18, { collide: false }); P.paintedFigure(b, 'kinnari', 0, 0.85, 4.32, 0, 1.4);
-      b.at(0, 8.6, 1.7, 0, 1, () => niche(b, 1.9, 2.4, 0.9, () => P.paintedFigure(b, 'deva', 0, 0, 0.6, 0, 1.9)));
+      b.at(0, 8.6, 1.7, 0, 1, () => niche(b, 1.9, 2.4, 0.9, () => P.windRider(b, 0, 0, 0.62, 0, 2.05)));
     });
     b.at(0, 12.9, 0, 0, 1, () => { tower(b, 2.05, 12, 7); K.trident(b, 0, 12.4, 0, 0.6); });
     b.scan('wa_minor', 0, 14, 0, 7.5, 28, 7.5, { max: 75 });
@@ -82,24 +82,29 @@ function satellite(b, x, z) {
 function mondop(b, k) {
   b.at(0, 0, 0, k * Math.PI / 2, 1, () => b.at(0, 0.9, 28, 0, 1, () => {
     b.prism(R2, [...K.moulding(2.5, 0, 1.5, 0.25), [2.1, 1.5], [2.1, 2.6], [2.5, 2.8], [2.5, 3.1]], 'porcelain');
-    P.bearers(b, 'yak', 2.25, 1.5, 1.15, 1.9, 0, 0.95);
-    for (const s of [1, -1]) for (const t of [1, -1]) b.prism(R2, [[0.5, 3.1], [0.42, 3.5], [0.4, 6.4], [0.55, 6.8]], 'porcelainFine', { x: s * 1.6, z: t * 1.6 });
-    P.goldBuddha(b, 'maravijaya', 0, 3.7, 0, 0, 1.5); b.box(1.7, 0.6, 1.3, 'goldFine', 0, 3.1, 0);
-    b.prism(R2, [[2.3, 6.8], [2.6, 7], [2.6, 7.4]], 'porcelainFine');
-    b.at(0, 7.4, 0, 0, 1, () => { for (const ry of [0, Math.PI / 2]) b.at(0, 0, 0, ry, 1, () => K.thaiRoof(b, { parts: [{ L: 5.8, W: 1.7, H: 1.8, y: 0 }], field: 'roofGreen', border: 'roofOrange', layers: 1, scale: 0.45, trim: 'porcelainFine', pediment: 'porcelainFine' })); });
-    b.prism(R2, K.mondopSpire(1.7, 7.5, 5), 'porcelainDark', { y: 8.2 });
-    b.scan('wa_mondop', 0, 7.5, 0, 5.6, 15.5, 5.6, { max: 45 });
+    P.bearers(b, 'yak', 2.25, 1.5, 1.15, 1.9, 0, 0.95, 'yakWhite');
+    for (const s of [1, -1]) { // tall closed chamber with green lattice windows (photos 07-01 to 07-04), open to the outside here so the story inside can be seen
+      for (const t of [1, -1]) b.prism(R2, [[0.5, 3.1], [0.42, 3.5], [0.4, 7.5], [0.55, 7.9]], 'porcelainFine', { x: s * 1.75, z: t * 1.6 });
+      b.box(0.24, 4.7, 3, 'porcelainFine', s * 2, 3.1, 0); b.box(0.12, 3.3, 1.1, 'doorGreen', s * 2.13, 3.8, 0, { collide: false }); for (let i = 1; i < 8; i++) b.box(0.05, 0.05, 1.1, 'greenGlass', s * 2.2, 3.8 + i * 0.41, 0, { collide: false });
+    }
+    b.box(3.4, 4.7, 0.24, 'redwall', 0, 3.1, -1.7); b.box(1.3, 3.3, 0.12, 'doorGreen', 0, 3.8, -1.86, { collide: false });
+    b.at(0, 3.1, -0.1, 0, 0.88, () => P.lifeScene(b, ['sermon', 'enlightenment', 'birth', 'parinirvana'][k])); // k: south, east, north, west
+    b.prism(R2, [[2.3, 7.9], [2.6, 8.1], [2.6, 8.5]], 'porcelainFine');
+    b.at(0, 8.5, 0, 0, 1, () => { for (const ry of [0, Math.PI / 2]) b.at(0, 0, 0, ry, 1, () => K.thaiRoof(b, { parts: [{ L: 5.8, W: 1.7, H: 1.8, y: 0 }], field: 'roofYellow', border: 'roofGreen', layers: 1, scale: 0.45, trim: 'porcelainFine', pediment: 'porcelainFine' })); });
+    b.prism(R2, K.mondopSpire(1.7, 7.5, 5), 'porcelainDark', { y: 9.3 });
+    b.scan('wa_mondop', 0, 8, 0, 5.6, 16.6, 5.6, { max: 45 });
   }));
 }
 
 function gate(b, x, z) { // crown-spired gate, passage along world x
   b.at(x, 0, z, Math.PI / 2, 1, () => {
     b.box(9, 0.4, 8, 'marble', 0, 0, 0);
-    for (const s of [1, -1]) for (const t of [1, -1]) { b.prism(R2, [...K.moulding(1.15, 0.4, 1.2, 0.2), [1, 1.6], [0.95, 5.4], [1.25, 5.9], [1.25, 6.2]], 'porcelainFine', { x: s * 2.7, z: t * 2.4 }); }
-    b.box(8, 0.6, 7.4, 'porcelainFine', 0, 6.1, 0);
-    for (const s of [1, -1]) b.box(0.7, 5.8, 3, 'white', s * 2.9, 0.4, 0);
+    for (const s of [1, -1]) for (const t of [1, -1]) { b.prism(R2, [...K.moulding(1.15, 0.4, 1.2, 0.2), [1, 1.6], [0.95, 5.4], [1.25, 5.9], [1.25, 6.2]], 'white', { x: s * 2.7, z: t * 2.4 }); }
+    b.box(8, 0.6, 7.4, 'white', 0, 6.1, 0);
+    for (const s of [1, -1]) { b.box(2.2, 5.8, 5.4, 'white', s * 2.75, 0.4, 0); for (const t of [1, -1]) { b.box(0.3, 4.6, 0.3, 'doorGreen', s * 1.6, 0.4, t * 2.75, { collide: false }); b.box(0.5, 1.9, 0.1, 'doorGreen', s * 2.75, 2, t * 3.42, { collide: false }); } }
+    for (const t of [1, -1]) b.box(3.5, 1.2, 0.3, 'doorGreen', 0, 4.9, t * 2.75, { collide: false }); b.box(3.4, 1.2, 5.2, 'white', 0, 5, 0);
     b.at(0, 6.7, 0, 0, 1, () => {
-      const r = { field: 'roofGreen', border: 'roofOrange', layers: 2, scale: 0.6, trim: 'porcelainFine', pediment: 'porcelain' };
+      const r = { field: 'roofOrange', border: 'roofOrange', layers: 2, scale: 0.6, trim: 'porcelainFine', pediment: 'porcelain' };
       K.thaiRoof(b, { ...r, parts: [{ L: 6.4, W: 3.1, H: 3.6, y: 0.5 }, { L: 8.6, W: 3.1, H: 3, y: 0 }] });
       b.at(0, 0, 0, Math.PI / 2, 1, () => K.thaiRoof(b, { ...r, parts: [{ L: 7, W: 2.8, H: 3.4, y: 0.5 }, { L: 9.4, W: 2.8, H: 2.8, y: 0 }] }));
       b.prism(R2, K.moulding(1.7, 2.6, 1.4, 0.25), 'porcelainFine'); b.prism(R2, K.crownProfile(1.7, 9.5), 'porcelain', { y: 4 });
@@ -144,7 +149,7 @@ export function buildWatArun(engine) {
 
   // the small ubosot and vihara of the Ayutthaya-period temple, facing the river
   for (const s of [-1, 1]) b.at(45, 0, s * 15, Math.PI / 2, 1, () => {
-    P.hall(b, { hw: 3.2, hl: 5, ph: 0.8, wh: 4.2, porch: 2.2, aisle: 0.6, colR: 0.28, roofH: 4.6, sideDoors: false, interior: false, windows: 3, door: [1.5, 2.7], field: 'roofOrange', border: 'roofGreen', layers: 2, winSpire: false, spacing: 3, col: 'white' });
+    P.hall(b, { hw: 3.2, hl: 5, ph: 0.8, wh: 4.2, porch: 2.2, aisle: 0.6, colR: 0.28, roofH: 4.6, sideDoors: false, interior: false, windows: 3, door: [1.5, 2.7], field: 'roofOrange', border: 'roofBlue', layers: 2, winSpire: false, spacing: 3, col: 'white' });
     b.scan(s < 0 ? 'wa_botnoi' : 'wa_vihara', 0, 5, 0, 9, 10, 16, { max: 42 });
   });
   for (const z of [-58, -40, -24, 24, 34, 44]) chineseSala(b, 56, z);
@@ -152,7 +157,7 @@ export function buildWatArun(engine) {
   // ubosot inside its cloister
   const cx = -14, cz = -88;
   b.at(cx, 0, cz, Math.PI / 2, 1, () => {
-    P.hall(b, { name: 'พระอุโบสถ', hw: 7, hl: 13.5, ph: 1.5, wh: 8.2, porch: 3.4, aisle: 2.6, wall: 'porcelainFine', col: 'porcelainFine', roofH: 9.5, field: 'roofOrange', border: 'roofGreen', centre: false, windows: 6 });
+    P.hall(b, { name: 'พระอุโบสถ', hw: 7, hl: 13.5, ph: 1.5, wh: 8.2, porch: 3.4, aisle: 2.6, wall: 'porcelainFine', col: 'porcelainFine', roofH: 9.5, field: 'roofYellow', border: 'roofGreen', figure: 'deva', centre: false, windows: 6 });
     b.at(0, 1.5, 13.6, 0, 1, () => { // bussabok shrine between the front doors
       b.prism(R2, K.moulding(1.25, 0, 1.7, 0.2), 'porcelain'); for (const s of [1, -1]) for (const t of [0, 1]) b.box(0.18, 2.9, 0.18, 'goldFine', s * 0.95, 1.7, t * 1.7 - 0.75, { collide: false });
       b.prism(R2, K.mondopSpire(1.25, 4.2, 4), 'goldFine', { y: 4.6 }); P.goldFigure(b, 'deva', 0, 1.7, 0.1, 0, 2.7);
@@ -169,7 +174,7 @@ export function buildWatArun(engine) {
     for (let i = 0; i < 4; i++) for (const s of [1, -1]) P.mural(b, i * 2 + (s > 0 ? 1 : 0), s * 6.26, 7, -10 + i * 6.6, -s * Math.PI / 2, 6.3, 2.9);
     b.scan('wa_ubosot', 0, 10, 0, 21, 20, 35, { max: 75 });
   });
-  const X0 = -47, X1 = 19, Z0 = -114, Z1 = -62, run = (x, z, ry, len) => P.gallery(b, x, z, ry, len, { buddhas: true });
+  const X0 = -47, X1 = 19, Z0 = -114, Z1 = -62, run = (x, z, ry, len) => P.gallery(b, x, z, ry, len, { buddhas: true, field: 'roofGreen', border: 'roofOrange' });
   run(X0, cz, Math.PI, Z1 - Z0); run((X0 + X1) / 2, Z0, Math.PI / 2, X1 - X0 + 5); run((X0 + X1) / 2, Z1, -Math.PI / 2, X1 - X0 + 5);
   const half = (Z1 - Z0) / 2 - 4.5; run(X1, Z0 + half / 2, 0, half); run(X1, Z1 - half / 2, 0, half);
   gate(b, 20.5, cz);
