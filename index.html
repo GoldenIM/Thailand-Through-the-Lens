@@ -9,6 +9,7 @@
 <body>
   <canvas id="view" tabindex="-1"></canvas>
   <div id="ui"></div>
-  <script type="module" src="/src/main.js"></script>
+  <!-- GitHub Pages serves this source page as is: the source cannot run there, so go to the built game in play/ -->
+  <script type="module" src="/src/main.js" onerror="location.replace('play/')"></script>
 </body>
 </html>
