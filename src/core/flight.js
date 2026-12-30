@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { toLocal } from './atlas.js';
 import { DISCOVERIES } from '../data/discoveries.js';
 
 const TAU = Math.PI * 2, smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -19,10 +20,10 @@ export function flightSpots(world, loc) {
 // Autopilot: a planned arc to the landmark that clears every roof, then a slow orbit around it.
 export class Flight {
   constructor(bvh, world, spot, from) {
-    this.bvh = bvh; this.B = world.bounds.fly; this.spot = spot; this.t = 0; this.free = false; this.phase = 'go'; this.held = 0; this.w = 0;
+    this.bvh = bvh; this.world = world; this.B = world.bounds.fly; this.spot = spot; this.t = 0; this.free = false; this.phase = 'go'; this.held = 0; this.w = 0;
     this.ok = this.planOrbit(from) && this.planArc(from);
   }
-  clear(p, r) { const s = this.sphere ||= new THREE.Sphere(); s.center.copy(p); s.radius = r; return !this.bvh.intersectsSphere(s); }
+  clear(p, r) { const s = this.sphere ||= new THREE.Sphere(); s.center.copy(p); s.radius = r; return !this.bvh.intersectsSphere(s) && (!this.world.envClear || this.world.envClear(p, r)); }
   inside(p) { const B = this.B; return p.x > B[0] && p.x < B[1] && p.z > B[2] && p.z < B[3] && p.y > 1 && p.y < B[4]; }
   at(a, out = new THREE.Vector3()) { return out.set(this.c.x + Math.cos(a) * this.R, this.y, this.c.z + Math.sin(a) * this.R); }
   planOrbit(from) {
@@ -46,10 +47,10 @@ export class Flight {
   }
   planPath(from) {
     this.from = from.clone(); const dist = this.from.distanceTo(this.to), p = new THREE.Vector3();
-    this.dur = THREE.MathUtils.clamp(dist / 17, 3.2, 10);
+    this.dur = Math.max(3.2, dist < 170 ? dist / 17 : 10 + (dist - 170) / 38);
     for (const k of [1, 0.35]) for (let lift = Math.min(10, dist * 0.1); lift < 100; lift += 5) {
       this.k = k; this.lift = lift; let good = true;
-      for (let i = 3; i <= 90 && good; i++) { this.arc(i / 90, p); good = this.inside(p) && this.clear(p, 1.3); }
+      for (let i = 3; i <= 90 && good; i++) { this.arc(i / 90, p); good = p.y > 0.5 && p.y < 150 && this.clear(p, 1.3); }
       if (good) return true;
     }
     return false;
@@ -64,15 +65,21 @@ export class Flight {
 }
 // Leaving one temple for another: a climb-out toward the edge of the scene that ends at full speed.
 export class Departure extends Flight {
-  constructor(bvh, world, from, to) { super(bvh, world, null, from); this.locked = true; this.to = to; this.ok = this.planPath(from); this.dur = Math.max(3.6, this.from.distanceTo(to) / 34); }
+  constructor(bvh, world, from, to) { super(bvh, world, null, from); this.leaving = true; this.to = to; this.ok = this.planPath(from); this.dur = Math.max(3.6, this.from.distanceTo(to) / 30); }
   planOrbit() { return false; }
   step(dt, pos) { this.t += dt; const u = Math.min(1, this.t / this.dur); this.arc(Math.pow(u, 1.8), pos); this.done = u >= 1; }
   heading() { const x = this.to.x - this.from.x, z = this.to.z - this.from.z; return [Math.atan2(-x, -z), -0.05]; }
 }
-// Where a flight crosses the edge of a scene when heading along the map direction (dx, dz).
-export function gateway(world, dx, dz) {
-  const B = world.bounds.fly, c = world.shadowCenter, l = Math.hypot(dx, dz) || 1, x = dx / l, z = dz / l, m = 6;
-  const t = Math.min(x > 0 ? (B[1] - m - c.x) / x : x < 0 ? (B[0] + m - c.x) / x : 1e9, z > 0 ? (B[3] - m - c.z) / z : z < 0 ? (B[2] + m - c.z) / z : 1e9);
-  return new THREE.Vector3(c.x + x * t, Math.min(66, B[4] - 12), c.z + z * t);
+// The river crossing itself: out over the Chao Phraya, low along the water, then up across the palace roofs. Map metres; reversed for the way back.
+const ROUTE = [[82, 32, -92], [66, 17, -215], [10, 10, -390], [-62, 9, -540], [-58, 24, -640], [40, 58, -735], [170, 68, -800], [285, 62, -815]];
+export const routeStart = (from) => { const p = ROUTE.at(from === 'arun' ? 0 : -1); return toLocal(from, new THREE.Vector3(...p)); };
+export class Crossing {
+  constructor(from, pos, vel) {
+    const R = from === 'arun' ? ROUTE : [...ROUTE].reverse(); this.curve = new THREE.CatmullRomCurve3([pos.clone(), ...R.slice(1).map((p) => toLocal(from, new THREE.Vector3(...p)))], false, 'centripetal'); this.curve.arcLengthDivisions = 600;
+    this.len = this.curve.getLength(); this.s = 0; this.v = Math.max(12, vel.length()); this.free = false; this.phase = 'go'; this.t = 0; this.crossing = true; this.h = new THREE.Vector3();
+  }
+  step(dt, pos) { this.t += dt; const left = this.len - this.s, want = Math.min(this.fast ? 62 : 36, 15 + left * 0.35); this.v += (want - this.v) * (1 - Math.exp(-0.9 * dt)); this.s = Math.min(this.len, this.s + this.v * dt); this.curve.getPointAt(this.s / this.len, pos); this.done = this.s > this.len - 2; }
+  heading(pos) { const p = this.curve.getPointAt(Math.min(1, (this.s + 34) / this.len), this.h), x = p.x - pos.x, y = p.y - pos.y, z = p.z - pos.z, l = Math.hypot(x, z); return l < 3 ? [this.last || 0, 0] : [(this.last = Math.atan2(-x, -z)), Math.atan2(y - 3, l) * 0.8]; }
+  rebase(M, da) { for (const p of this.curve.points) p.applyMatrix4(M); this.curve.updateArcLengths(); if (this.last !== undefined) this.last += da; }
 }
 export { wrap };

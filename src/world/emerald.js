@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buddhaPrims, field, meshField, sculpt, tint, cap, ell, box, mirror } from './sculpt.js';
+import { emeraldBody } from './figures.js';
 import { materials, lathe } from './kit.js';
 
 // The Emerald Buddha and its three seasonal attires, each a separate model (unit: lap width = 1).
@@ -12,7 +13,7 @@ const RUBY = '#a3152a', DIAMOND = '#f4f6f4', SAPPHIRE = '#173a94', GOLD = '#e8b5
 
 function gem() { return (cache.gem ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.7, normalMap: materials().goldFine.normalMap, normalScale: new THREE.Vector2(0.4, 0.4) })); }
 function body() {
-  return (cache.body ||= sculpt(buddhaPrims('samadhi'), 130));
+  return (cache.body ||= emeraldBody());
 }
 // Cloth: the body offset outward by `off`, kept only where region(x,y,z) < 0. Hem gets palette slot 1.
 function drape(off, region, res, hem = 0.014) {

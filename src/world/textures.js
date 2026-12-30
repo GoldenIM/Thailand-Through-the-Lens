@@ -77,44 +77,72 @@ function wrapped(size, x, y, rad, fn) {
   }
 }
 
-// Wat Arun: Chinese porcelain and shells set into cream plaster.
-export function porcelain(seed = 1, base = '#e9e2d0') {
-  const S = 1024, r = rng(seed);
-  const [c, g] = canvas(S), [bc, b] = canvas(S);
-  g.fillStyle = base; g.fillRect(0, 0, S, S);
-  b.fillStyle = '#777'; b.fillRect(0, 0, S, S);
-  speckle(g, S, S, r, 9000, 0.05);
-  const petals = ['#5f8f76', '#b87a80', '#5c7ba0', '#c9a05a', '#8bb0a5', '#a2685a', '#6f8558'];
-  const cell = S / 4;
-  for (let i = 0; i < 4; i++) {
-    // alternating bands: large rosettes, then small tesserae
-    const y0 = i * cell;
-    if (i % 2 === 0) {
-      for (let k = 0; k < 4; k++) {
-        const x = k * cell + cell / 2, y = y0 + cell / 2;
-        const col = petals[(k * 3 + i) % petals.length];
-        g.strokeStyle = 'rgba(70,95,80,.55)'; g.lineWidth = 5;
-        b.strokeStyle = '#ccc'; b.lineWidth = 7;
-        for (const ctx of [g, b]) { ctx.beginPath(); ctx.arc(x, y, cell * 0.43, 0, 7); ctx.stroke(); }
-        flower(g, b, x, y, cell * 0.36, 8, col, '#f3ecd8', 0.2);
-        flower(g, b, x, y, cell * 0.17, 6, '#f5f0e2', '#c99538', 0.4);
-        wrapped(S, k * cell, y, 30, (a, d) => flower(g, b, a, d, 26, 4, '#5d8d74', '#e3c165', 0.78));
-      }
-    } else {
-      for (let k = 0; k < 16; k++) for (let j = 0; j < 4; j++) {
-        const x = (k + 0.5) * cell / 4, y = y0 + (j + 0.5) * cell / 4;
-        const col = (k + j) % 2 ? petals[Math.floor(r() * petals.length)] : '#f4efe1';
-        for (const [ctx, f] of [[g, col], [b, '#c8c8c8']]) {
-          ctx.fillStyle = f;
-          ctx.beginPath();
-          ctx.moveTo(x, y - 27); ctx.lineTo(x + 22, y); ctx.lineTo(x, y + 27); ctx.lineTo(x - 22, y);
-          ctx.fill();
-        }
-      }
-    }
-    for (const [ctx, f] of [[g, '#5f8f80'], [b, '#eee']]) { ctx.fillStyle = f; ctx.fillRect(0, y0 - 5, S, 10); }
-  }
-  return { map: toTexture(c), normalMap: normalFrom(bc, 2.6) };
+// ---- Wat Arun: broken Chinese porcelain pressed into lime plaster, laid in horizontal friezes (photos 05-01, 08-02, 09-01) ----
+const GLAZE = { green: ['#2f6a4b', '#3f7d5c', '#27573f', '#5d8f74'], navy: ['#2c3c66', '#3a4d7c', '#253154'], ochre: ['#cf9633', '#d8a94e', '#b9812c'], rust: ['#9c4f2c', '#a96039', '#7f3f26'], rose: ['#b5777a', '#c79793', '#9b5a58'], shell: ['#dcd6c8', '#cfc6b3', '#beb5a2'] };
+const glaze = (r, k) => GLAZE[k][Math.floor(r() * GLAZE[k].length)];
+// one raised, slightly shaded chip in colour (g) and height (b)
+function chip(g, b, path, fill, h = '#e6e6e6') {
+  g.save(); g.shadowColor = 'rgba(38,30,20,.6)'; g.shadowBlur = 5; g.shadowOffsetX = 1; g.shadowOffsetY = 3; g.fillStyle = fill; g.beginPath(); path(g); g.fill(); g.restore();
+  g.save(); g.beginPath(); path(g); g.clip(); g.fillStyle = 'rgba(255,255,255,.16)'; g.translate(-2, -3); g.beginPath(); path(g); g.fill(); g.restore();
+  b.fillStyle = h; b.beginPath(); path(b); b.fill();
+}
+const leafAt = (x, y, l, w, a) => (c) => { const p = Math.cos(a), q = Math.sin(a), P = (u, v) => [x + u * p - v * q, y + u * q + v * p]; c.moveTo(...P(0, 0)); c.quadraticCurveTo(...P(l * 0.45, -w), ...P(l, 0)); c.quadraticCurveTo(...P(l * 0.45, w), ...P(0, 0)); };
+const disc = (x, y, R) => (c) => c.arc(x, y, R, 0, 7);
+const rect = (x, y, w, h) => (c) => c.rect(x, y, w, h);
+function bloom(g, b, r, x, y, R, kind, n = 6, rot = 0) { for (let i = 0; i < n; i++) chip(g, b, leafAt(x, y, R, R * 0.42, rot + i / n * 6.283), glaze(r, kind), '#d4d4d4'); chip(g, b, disc(x, y, R * 0.3), glaze(r, kind === 'ochre' ? 'rust' : 'ochre'), '#fff'); }
+function plasterBase(S, H, r, base, low = '#565656') {
+  const [c, g] = canvas(S, H), [bc, b] = canvas(S, H); g.fillStyle = base; g.fillRect(0, 0, S, H); b.fillStyle = low; b.fillRect(0, 0, S, H);
+  for (let i = 0; i < 160; i++) { const x = r() * S, y = r() * H, R = 20 + r() * 80, l = g.createRadialGradient(x, y, 0, x, y, R); l.addColorStop(0, `rgba(88,76,56,${r() * 0.1})`); l.addColorStop(1, 'rgba(88,76,56,0)'); g.fillStyle = l; g.fillRect(x - R, y - R, R * 2, R * 2); }
+  speckle(g, S, H, r, 9000, 0.07); return [c, g, bc, b];
+}
+const strip = (g, b, r, S, y, h, kind, w = 60) => { g.fillStyle = 'rgba(40,32,24,.5)'; g.fillRect(0, y + h, S, 6); const n = Math.round(S / w); for (let i = 0; i < n; i++) chip(g, b, rect(i * S / n + 1.5, y, S / n - 3, h), glaze(r, kind), '#f4f4f4'); };
+export function porcelainBands(seed = 1, base = '#cfc9bb') {
+  const S = 1024, H = 2048, r = rng(seed), [c, g, bc, b] = plasterBase(S, H, r, base);
+  const scroll = (y, h, k) => { const n = 4, q = S / n; for (let i = 0; i < n; i++) { const x = (i + 0.5) * q, m = y + h / 2; for (const s of [1, -1]) { const main = (i + k) % 2 ? 'green' : 'navy'; for (let j = 0; j < 5; j++) { const a = j / 5 * 2.6; chip(g, b, leafAt(x + s * (h * 0.32 + j * h * 0.16), m - Math.sin(a) * h * 0.2 * (i % 2 ? 1 : -1), h * 0.26, h * 0.085, s > 0 ? -Math.cos(a) * 0.9 : Math.PI + Math.cos(a) * 0.9), glaze(r, main), '#c4c4c4'); } chip(g, b, leafAt(x + s * h * 0.62, m + (i % 2 ? h * 0.22 : -h * 0.22), h * 0.26, h * 0.1, s > 0 ? 0.6 : 2.5), glaze(r, 'green'), '#c4c4c4'); } bloom(g, b, r, x, m, h * 0.3, ['ochre', 'rose', 'rust', 'shell'][(i + k) % 4], 7, i); bloom(g, b, r, i * q + 2, m, h * 0.17, 'ochre', 5, i); if (i === 0) bloom(g, b, r, S + 2, m, h * 0.17, 'ochre', 5, 0); } };
+  const arches = (y, h, k) => { const n = 7, q = S / n; for (let i = 0; i < n; i++) { const x = (i + 0.5) * q; for (const s of [1, -1]) for (let j = 0; j < 4; j++) chip(g, b, leafAt(x + s * q * (0.44 - j * 0.115), y + h * (0.86 - Math.sin(j / 3 * 1.45) * 0.66), h * 0.24, h * 0.07, s > 0 ? -2.1 + j * 0.1 : -1.04 - j * 0.1), glaze(r, k), '#d0d0d0'); bloom(g, b, r, x, y + h * 0.62, h * 0.19, 'ochre', 5, 0.3); chip(g, b, leafAt(x, y + h * 0.95, h * 0.2, h * 0.07, -Math.PI / 2), glaze(r, 'rust'), '#d0d0d0'); } };
+  const blocks = (y, h) => { const n = 20, q = S / n; for (let i = 0; i < n; i++) chip(g, b, rect(i * q + 5, y + 4, q - 10, h - 8), glaze(r, ['green', 'ochre', 'navy', 'rust'][i % 4]), '#cfcfcf'); };
+  const beads = (y, h) => { g.fillStyle = 'rgba(96,52,30,.5)'; g.fillRect(0, y, S, h); const n = 16; for (let i = 0; i < n; i++) chip(g, b, disc((i + 0.5) * S / n, y + h / 2, h * 0.36), glaze(r, ['rust', 'green', 'shell'][i % 3]), '#f0f0f0'); };
+  const petals = (y, h) => { const n = 13, q = S / n; for (let i = 0; i < n; i++) { const x = (i + 0.5) * q; chip(g, b, (z) => { z.moveTo(x - q * 0.44, y); z.quadraticCurveTo(x - q * 0.5, y + h * 0.7, x, y + h); z.quadraticCurveTo(x + q * 0.5, y + h * 0.7, x + q * 0.44, y); }, glaze(r, 'shell'), '#c0c0c0'); chip(g, b, leafAt(x, y + 4, h * 0.6, q * 0.16, Math.PI / 2), glaze(r, i % 2 ? 'green' : 'rust'), '#eee'); } };
+  let y = 0; const gap = 14, put = (h, fn, ...a) => { fn(y, h, ...a); y += h + gap; }, line = (h, k) => { strip(g, b, r, S, y, h, k); y += h + gap; };
+  line(26, 'green'); put(190, scroll, 0); line(20, 'rust'); put(74, blocks); line(24, 'green'); put(170, arches, 'green'); line(18, 'navy'); put(64, beads); put(120, petals);
+  line(26, 'green'); put(170, arches, 'navy'); line(22, 'rust'); put(200, scroll, 1); line(24, 'green'); put(70, blocks); put(110, petals); line(18, 'green'); put(62, beads); 
+  put(Math.max(60, H - y - gap), scroll, 2); return { map: toTexture(c), normalMap: normalFrom(bc, 3.4) };
+}
+// White pilasters with chains of small flowers between green glazed fillets (photo 06-04).
+export function porcelainChains(seed = 4, base = '#d9d4c7') {
+  const S = 1024, r = rng(seed), [c, g, bc, b] = plasterBase(S, S, r, base, '#666'), n = 4, q = S / n;
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * q, big = i % 2 === 0; for (const s of [1, -1]) for (let j = 0; j < 14; j++) chip(g, b, rect(x + s * q * 0.44 - 5, j * S / 14 + 2, 11, S / 14 - 5), glaze(r, 'green'), '#e8e8e8');
+    const m = big ? 5 : 8; for (let j = 0; j < m; j++) { const y = (j + 0.5) * S / m, R = big ? 44 : 27; bloom(g, b, r, x, y, R, ['ochre', 'rust', 'ochre', 'rose'][j % 4], big ? 8 : 5, 0.3); for (const s of [1, -1]) { const ly = y + S / m / 2; chip(g, b, leafAt(x + s * 6, ly, big ? 62 : 34, big ? 17 : 9, s > 0 ? -0.8 : Math.PI + 0.8), glaze(r, big ? 'navy' : 'green'), '#cacaca'); chip(g, b, leafAt(x + s * 6, ly, big ? 62 : 34, big ? 17 : 9, s > 0 ? 0.8 : Math.PI - 0.8), glaze(r, 'green'), '#cacaca'); } } }
+  return { map: toTexture(c), normalMap: normalFrom(bc, 3) };
+}
+// Tower ribs: tight rows of chips that read as grey-white lace from below (photos 05-02, 05-04).
+export function porcelainLace(seed = 8, base = '#aeaa9e') {
+  const S = 1024, r = rng(seed), [c, g, bc, b] = plasterBase(S, S, r, base, '#3c3c3c'), n = 8, q = S / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = (i + 0.5) * q, y = (j + 0.5) * q; if (i % 2) { chip(g, b, rect(x - q * 0.4, y - q * 0.42, q * 0.8, q * 0.84), glaze(r, 'shell'), '#bbb'); bloom(g, b, r, x, y, q * 0.33, ['navy', 'green', 'ochre', 'rust'][(j + (i >> 1)) % 4], 6, 0); } else { g.fillStyle = 'rgba(52,56,54,.45)'; g.fillRect(x - q * 0.5, y - q * 0.5, q, q); for (const s of [-0.28, 0, 0.28]) chip(g, b, leafAt(x + s * q, y + q * 0.42, q * 0.84, q * 0.12, -Math.PI / 2), glaze(r, s ? 'shell' : 'green'), '#ddd'); } }
+  return { map: toTexture(c), normalMap: normalFrom(bc, 3) };
+}
+
+// Phra Ubosot walls: gilt ogival net over dark mirror glass (photo 03-03).
+export function ogiveNet() {
+  const S = 1024, r = rng(23), [c, g] = canvas(S), [bc, b] = canvas(S), n = 4, q = S / n; g.fillStyle = '#2a2340'; g.fillRect(0, 0, S, S); b.fillStyle = '#444'; b.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) { const x = r() * S, y = r() * S; g.fillStyle = ['#3a3566', '#27406b', '#54304a', '#1d2c3c', '#6b5a3a'][Math.floor(r() * 5)]; g.fillRect(x, y, 12 + r() * 10, 12 + r() * 10); }
+  const ogive = (x, y, k) => (z) => { z.moveTo(x, y - q * k); z.bezierCurveTo(x + q * 0.1 * k, y - q * 0.6 * k, x + q * 0.52 * k, y - q * 0.4 * k, x + q * 0.5 * k, y); z.bezierCurveTo(x + q * 0.46 * k, y + q * 0.45 * k, x + q * 0.1 * k, y + q * 0.6 * k, x, y + q * k); z.bezierCurveTo(x - q * 0.1 * k, y + q * 0.6 * k, x - q * 0.46 * k, y + q * 0.45 * k, x - q * 0.5 * k, y); z.bezierCurveTo(x - q * 0.52 * k, y - q * 0.4 * k, x - q * 0.1 * k, y - q * 0.6 * k, x, y - q * k); };
+  for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n; i++) { const x = (i + (j % 2 ? 1 : 0.5)) * q, y = j * q; for (const [z, a, w] of [[g, '#7a5220', 24], [g, '#d9a94c', 15], [b, '#e8e8e8', 17]]) { z.strokeStyle = a; z.lineWidth = w; z.beginPath(); ogive(x, y, 0.93)(z); z.stroke(); } for (const [z, a] of [[g, '#c08f3a'], [b, '#ccc']]) { z.fillStyle = a; z.beginPath(); ogive(x, y, 0.42)(z); z.fill(); } g.fillStyle = '#1d3a5c'; g.beginPath(); ogive(x, y, 0.2)(g); g.fill(); }
+  return { map: toTexture(c), normalMap: normalFrom(bc, 2.4) };
+}
+// Square pillar face: gilt edges and a blue mirror-glass panel of lozenges.
+export function pillarGlass(panel = '#4f86a8') {
+  const S = 512, r = rng(29), [c, g] = canvas(S), [bc, b] = canvas(S); g.fillStyle = '#d6a348'; g.fillRect(0, 0, S, S); b.fillStyle = '#aaa'; b.fillRect(0, 0, S, S); const col = new THREE.Color();
+  for (let j = 0; j < 8; j++) for (const x of [30, 80, 402, 452]) { g.fillStyle = '#8f6122'; g.fillRect(x, j * 64, 4, 64); chip(g, b, leafAt(x + 16, j * 64 + 60, 54, 13, -Math.PI / 2), '#ecc265', '#fff'); }
+  g.fillStyle = '#e9e4cf'; g.fillRect(140, 0, 232, S); b.fillStyle = '#555'; b.fillRect(140, 0, 232, S);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { const x = 140 + (i + 0.5) * 58, y = (j + 0.5) * 64; col.set(panel).offsetHSL((r() - 0.5) * 0.04, 0, (r() - 0.5) * 0.16); g.fillStyle = col.getStyle(); b.fillStyle = `hsl(0,0%,${45 + r() * 25}%)`; for (const z of [g, b]) { z.beginPath(); z.moveTo(x, y - 30); z.lineTo(x + 27, y); z.lineTo(x, y + 30); z.lineTo(x - 27, y); z.fill(); } }
+  return { map: toTexture(c), normalMap: normalFrom(bc, 1.8) };
+}
+// The great chedi: small gold mosaic tiles, satin, each course slightly different.
+export function goldCourses() {
+  const S = 512, r = rng(37), [c, g] = canvas(S), [bc, b] = canvas(S), col = new THREE.Color(), n = 16, q = S / n; g.fillStyle = '#8a6124'; g.fillRect(0, 0, S, S); b.fillStyle = '#888'; b.fillRect(0, 0, S, S);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { col.set('#d9a545').offsetHSL((r() - 0.5) * 0.02, (r() - 0.5) * 0.1, (r() - 0.5) * 0.09); g.fillStyle = col.getStyle(); g.fillRect(i * q + 1, j * q + 1, q - 2, q - 2); const k = 170 + Math.floor(r() * 30); b.fillStyle = `rgb(${k},${k},${k})`; b.fillRect(i * q + 1, j * q + 1, q - 2, q - 2); }
+  return { map: toTexture(c), normalMap: normalFrom(bc, 0.7) };
 }
 
 // Mirror-glass mosaic framed by gilded lattice.
@@ -138,40 +166,25 @@ export function glassMosaic(glass, gold = '#e2b04a', seed = 3) {
   return { map: toTexture(c), normalMap: normalFrom(bc, 1.8) };
 }
 
-// Gilded surface with repoussé kranok-like scrolls.
+// Carved and gilded scrollwork with dark, deep-cut ground between the leaves.
 export function goldRelief(seed = 5) {
-  const S = 512, r = rng(seed);
-  const [c, g] = canvas(S), [bc, b] = canvas(S);
-  g.fillStyle = '#f0b24a'; g.fillRect(0, 0, S, S);
-  b.fillStyle = '#555'; b.fillRect(0, 0, S, S);
-  speckle(g, S, S, r, 5000, 0.08);
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    const x = (i + 0.5) * 128, y = (j + 0.5) * 128;
-    for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2 + ((i + j) % 2) * 0.78;
-      for (const [ctx, f] of [[g, 'rgba(120,70,10,.45)'], [b, '#ddd']]) {
-        ctx.strokeStyle = f; ctx.lineWidth = 9; ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let t = 0; t <= 1; t += 0.06) {
-          const rr = 8 + t * 50, aa = a + t * 1.9;
-          ctx[t ? 'lineTo' : 'moveTo'](x + Math.cos(aa) * rr, y + Math.sin(aa) * rr);
-        }
-        ctx.stroke();
-      }
-    }
-    flower(g, b, x, y, 22, 8, '#ffdc86', '#b5742a');
-  }
-  return { map: toTexture(c), normalMap: normalFrom(bc, 2.2) };
+  const S = 1024, r = rng(seed), [c, g] = canvas(S), [bc, b] = canvas(S), n = 4, q = S / n; g.fillStyle = '#a06c28'; g.fillRect(0, 0, S, S); b.fillStyle = '#333'; b.fillRect(0, 0, S, S); speckle(g, S, S, r, 6000, 0.16);
+  const tone = () => ['#ecb856', '#e2a945', '#f3c86c', '#d59a3a'][Math.floor(r() * 4)];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) wrapped(S, (i + 0.5) * q, (j + 0.5) * q, q, (x, y) => {
+    const o = (i + j) % 2 ? 1 : -1; for (let k = 0; k < 4; k++) for (let m = 0; m < 6; m++) { const a = k * Math.PI / 2 + o * m * 0.33 + 0.3, R = q * (0.12 + m * 0.085); chip(g, b, leafAt(x + Math.cos(a) * R, y + Math.sin(a) * R, q * 0.23, q * 0.055, a + o * 1.1), tone(), '#d8d8d8'); chip(g, b, leafAt(x + Math.cos(a) * R, y + Math.sin(a) * R, q * 0.14, q * 0.04, a - o * 0.7), tone(), '#bcbcbc'); }
+    for (let k = 0; k < 8; k++) chip(g, b, leafAt(x, y, q * 0.15, q * 0.045, k * Math.PI / 4), tone(), '#f2f2f2'); chip(g, b, disc(x, y, q * 0.045), '#f3cc78', '#fff');
+  });
+  return { map: toTexture(c), normalMap: normalFrom(bc, 2.6) };
 }
 
 export function roofTiles(color, seed = 7) {
-  const S = 512, N = 8, q = S / N, r = rng(seed);
+  const S = 1024, N = 12, q = S / N, r = rng(seed);
   const [c, g] = canvas(S), [bc, b] = canvas(S);
   const col = new THREE.Color();
   for (let j = 0; j <= N + 1; j++) for (let i = -1; i <= N; i++) {
     const x = i * q + (j % 2 ? q / 2 : 0), y = j * q;
     const k = ((i + N) % N) * 31 + (j % N) * 17;
-    col.set(color).offsetHSL(0, 0, (rng(k + seed)() - 0.5) * 0.09);
+    { const v = rng(k * 7 + seed), a = v(), z = v(); col.set(color).offsetHSL((z - 0.5) * 0.025, (a - 0.5) * 0.12, (a - 0.5) * 0.13 - (z > 0.93 ? 0.08 : 0)); }
     const path = (ctx) => {
       ctx.beginPath(); ctx.moveTo(x, y - q); ctx.lineTo(x + q, y - q); ctx.lineTo(x + q, y - q * 0.2);
       ctx.quadraticCurveTo(x + q * 0.95, y + q * 0.28, x + q / 2, y + q * 0.45);
@@ -185,23 +198,17 @@ export function roofTiles(color, seed = 7) {
     b.fillStyle = lg; path(b);
   }
   g.globalCompositeOperation = 'source-over';
-  speckle(g, S, S, r, 3000, 0.12);
-  return { map: toTexture(c), normalMap: normalFrom(bc, 2.4) };
+  for (let j = 0; j < N; j++) { const l = g.createLinearGradient(0, j * q - q * 0.1, 0, j * q + q * 0.45); l.addColorStop(0, 'rgba(20,14,10,.34)'); l.addColorStop(1, 'rgba(20,14,10,0)'); g.fillStyle = l; g.fillRect(0, j * q - q * 0.1, S, q * 0.55); }
+  speckle(g, S, S, r, 9000, 0.14);
+  return { map: toTexture(c), normalMap: normalFrom(bc, 2.8) };
 }
 
-export function paving(base, joint, cells = 4, seed = 9) {
-  const S = 1024, q = S / cells, r = rng(seed);
-  const [c, g] = canvas(S), [bc, b] = canvas(S);
-  g.fillStyle = joint; g.fillRect(0, 0, S, S); // joints
-  b.fillStyle = '#777'; b.fillRect(0, 0, S, S);
-  const col = new THREE.Color();
-  for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
-    col.set(base).offsetHSL(0, 0, (r() - 0.5) * 0.06);
-    g.fillStyle = col.getStyle(); g.fillRect(i * q + 3, j * q + 3, q - 6, q - 6);
-    b.fillStyle = '#aaa'; b.fillRect(i * q + 3, j * q + 3, q - 6, q - 6);
-  }
-  speckle(g, S, S, r, 16000, 0.07);
-  return { map: toTexture(c), normalMap: normalFrom(bc, 1.2) };
+export function paving(base, joint, cells = 4, seed = 9) { // staggered slabs, each cut from slightly different stone
+  const S = 1024, rows = cells, r = rng(seed), [c, g] = canvas(S), [bc, b] = canvas(S), h = S / rows, w = S / Math.max(2, Math.round(cells * 0.66)), col = new THREE.Color();
+  g.fillStyle = joint; g.fillRect(0, 0, S, S); b.fillStyle = '#6a6a6a'; b.fillRect(0, 0, S, S);
+  for (let j = 0; j < rows; j++) for (let i = -1; i < S / w; i++) { const x = i * w + (j % 2 ? w / 2 : 0), v = rng((((i + S / w) % (S / w)) * 53 + j * 17 + seed) | 0), a = v(), z = v(); col.set(base).offsetHSL((z - 0.5) * 0.03, (z - 0.5) * 0.05, (a - 0.5) * 0.1); g.fillStyle = col.getStyle(); g.fillRect(x + 1.5, j * h + 1.5, w - 3, h - 3); const k = 158 + Math.floor(a * 22); b.fillStyle = `rgb(${k},${k},${k})`; b.fillRect(x + 1.5, j * h + 1.5, w - 3, h - 3); }
+  for (let i = 0; i < 70; i++) { const x = r() * S, y = r() * S, R = 30 + r() * 130, d = r() * 0.1; wrapped(S, x, y, R, (a, q) => { const l = g.createRadialGradient(a, q, 0, a, q, R); l.addColorStop(0, `rgba(58,50,40,${d})`); l.addColorStop(1, 'rgba(58,50,40,0)'); g.fillStyle = l; g.fillRect(a - R, q - R, R * 2, R * 2); }); }
+  speckle(g, S, S, r, 26000, 0.09); return { map: toTexture(c), normalMap: normalFrom(bc, 1.1) };
 }
 
 export function plaster(base, seed = 11) {
@@ -342,4 +349,28 @@ export function windows() {
   g.fillStyle = '#c3c7ca'; g.fillRect(0, 0, S, S);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { g.fillStyle = `hsl(208,14%,${52 + r() * 16}%)`; g.fillRect(x * 16 + 3, y * 8 + 2, 10, 4); }
   return { map: toTexture(c) };
+}
+
+// Shophouse front, 4 bays by 4 floors: stained render, shutters, awnings, air-conditioners.
+export function facade() {
+  const S = 1024, [c, g] = canvas(S), [bc, b] = canvas(S), r = rng(63); g.fillStyle = '#e6e2d8'; g.fillRect(0, 0, S, S); b.fillStyle = '#999'; b.fillRect(0, 0, S, S);
+  for (let i = 0; i < 90; i++) { const x = r() * S, w = 6 + r() * 30, y = r() * S, h = 60 + r() * 260, l = g.createLinearGradient(0, y, 0, y + h); l.addColorStop(0, `rgba(70,62,50,${r() * 0.16})`); l.addColorStop(1, 'rgba(70,62,50,0)'); g.fillStyle = l; g.fillRect(x, y, w, h); }
+  const Q = S / 4;
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = i * Q, y = j * Q; g.fillStyle = 'rgba(80,72,60,.45)'; g.fillRect(x, y, Q, 7); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x, y + 7, Q, 5); g.fillStyle = 'rgba(90,82,70,.22)'; g.fillRect(x, y, 7, Q); b.fillStyle = '#ddd'; b.fillRect(x, y, Q, 12); b.fillRect(x, y, 9, Q);
+    const n = r() < 0.55 ? 2 : r() < 0.6 ? 3 : 1, w = n === 1 ? 150 : n === 2 ? 74 : 54, tone = ['#3f4a4c', '#51463a', '#39413c', '#5a5f60', '#48382c'][Math.floor(r() * 5)];
+    for (let k = 0; k < n; k++) { const wx = x + 12 + (Q - 12) * (k + 0.5) / n - w / 2, wy = y + 62, h = 128; g.fillStyle = '#efece4'; g.fillRect(wx - 6, wy - 6, w + 12, h + 12); g.fillStyle = tone; g.fillRect(wx, wy, w, h); b.fillStyle = '#333'; b.fillRect(wx, wy, w, h); const l = g.createLinearGradient(0, wy, 0, wy + h); l.addColorStop(0, 'rgba(0,0,0,.5)'); l.addColorStop(0.5, 'rgba(170,190,200,.18)'); l.addColorStop(1, 'rgba(0,0,0,.15)'); g.fillStyle = l; g.fillRect(wx, wy, w, h); g.strokeStyle = 'rgba(225,220,208,.7)'; g.lineWidth = 3; g.strokeRect(wx, wy, w / 2, h); if (r() < 0.4) for (let q = 0; q < h; q += 7) { g.fillStyle = 'rgba(210,200,180,.25)'; g.fillRect(wx, wy + q, w / 2, 3); } }
+    if (r() < 0.35) { g.fillStyle = '#cfcdc6'; g.fillRect(x + 20 + r() * 150, y + 202, 46, 28); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + 60 + r() * 100, y + 216, 9, 0, 7); g.fill(); }
+    if (r() < 0.25) { g.fillStyle = ['#6d8a74', '#a0684a', '#7b8a99', '#b89a5c'][Math.floor(r() * 4)]; g.fillRect(x + 10, y + 40, Q - 14, 20); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 10, y + 60, Q - 14, 12); }
+  }
+  speckle(g, S, S, r, 9000, 0.06); return { map: toTexture(c), normalMap: normalFrom(bc, 1.2) };
+}
+export function concrete(base = '#cfcbc2', seed = 41) {
+  const S = 512, [c, g] = canvas(S), r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 130; i++) { const x = r() * S, y = r() * S, R = 14 + r() * 90, d = r() < 0.6; wrapped(S, x, y, R, (a, q) => { const l = g.createRadialGradient(a, q, 0, a, q, R); l.addColorStop(0, d ? `rgba(60,52,42,${0.05 + r() * 0.1})` : `rgba(255,250,240,${r() * 0.12})`); l.addColorStop(1, 'rgba(120,110,95,0)'); g.fillStyle = l; g.fillRect(a - R, q - R, R * 2, R * 2); }); }
+  g.strokeStyle = 'rgba(60,54,46,.25)'; g.lineWidth = 2; for (let i = 0; i < 4; i++) { g.strokeRect(0, i * 128, S, 128); g.strokeRect(i * 128, 0, 128, S); } speckle(g, S, S, r, 9000, 0.08); return { map: toTexture(c) };
+}
+export function asphalt() { // u runs along the road, v across it
+  const S = 512, [c, g] = canvas(S), r = rng(17); g.fillStyle = '#58575a'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '30,30,32' : '130,126,120'},${r() * 0.14})`; g.fillRect(r() * S, r() * S, 40 + r() * 200, 10 + r() * 60); } speckle(g, S, S, r, 20000, 0.12); return { map: toTexture(c) };
 }

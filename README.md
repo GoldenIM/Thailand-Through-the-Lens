@@ -2,6 +2,8 @@
 
 เกมถ่ายภาพและสำรวจวัดอรุณกับวัดพระแก้วในแบบ 3D เล่นได้ที่ https://goldenim.github.io/Thailand-Through-the-Lens/
 
+ผังเมืองและแม่น้ำใช้ข้อมูลจาก © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) สัญญาอนุญาต ODbL (`src/data/riverside.json`)
+
 ## โฟลเดอร์
 
 | ที่อยู่ | เก็บอะไร |

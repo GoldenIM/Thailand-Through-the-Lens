@@ -9,7 +9,7 @@ const TY = 3; // terrace height
 function ubosot(b) {
   b.at(4, 0, 23, Math.PI / 2, 1, () => {
     const hw = 7.6, hl = 20, ph = 2.2, wh = 10;
-    P.hall(b, { name: 'พระอุโบสถ', edu: true, hw, hl, ph, wh, porch: 3.6, aisle: 2.6, base: 'blueTile', wall: 'goldTile', col: 'goldFine', field: 'roofBlue', border: 'roofOrange', roofH: 11, windows: 8, door: [2, 4.6], figure: 'garuda' });
+    P.hall(b, { name: 'พระอุโบสถ', edu: true, hw, hl, ph, wh, porch: 3.6, aisle: 2.6, base: 'blueTile', wall: 'ogive', col: 'pillar', field: 'roofBlue', border: 'roofOrange', roofH: 11, windows: 8, door: [2, 4.6], figure: 'garuda' });
     // gilded garudas gripping nagas around the base of the walls
     for (const s of [1, -1]) {
       for (let i = 0; i < 26; i++) P.garuda(b, s * (hw + 0.24), ph + 0.2, -hl + 0.8 + i * (hl * 2 - 1.6) / 25, s * Math.PI / 2, 1.28);
@@ -88,7 +88,7 @@ function mondop(b, x, z) {
     b.prism(R2, [...K.moulding(8.2, 0, 1.2, 0.3), ...K.moulding(7.2, 1.2, 1, 0.25), [6.7, 2.2]], 'ivory');
     for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => {
       K.stairs(b, 0, 0, 9.9, 0, 2, 2.2, 3.2, 'marble', 'goldFine'); for (const s of [1, -1]) P.goldFigure(b, 'deva', s * 1.75, 0.3, 9.9, 0, 1.7);
-      for (let i = 0; i < 5; i++) K.column(b, -5.7 + i * 2.85, 5.7, 2.2, 9, 0.34, 'goldFine');
+      for (let i = 0; i < 5; i++) K.column(b, -5.7 + i * 2.85, 5.7, 2.2, 9, 0.34, 'pillarGold');
       K.portal(b, 0, 2.2, 4.25, 0, 1.6, 3.7, {});
       for (const s of [1, -1]) for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) P.goldFigure(b, 'deva', s * (1.9 + i * 1.25), 4 + j * 2.1, 4.24, 0, 1.6);
     });
@@ -104,7 +104,7 @@ function pantheon(b, x, z) {
     const roof = { field: 'roofRed', border: 'roofGreen', layers: 3, scale: 0.8 };
     for (let k = 0; k < 4; k++) b.at(0, 0, 0, k * Math.PI / 2, 1, () => {
       K.stairs(b, 0, 0, 11.4, 0, 2.6, 1.3, 2, 'marble', 'marble'); b.box(6.4, 8.4, 7.6, 'pantheonTile', 0, 1.3, 3.8); K.portal(b, 0, 1.3, 7.6, 0, 1.8, 4, {});
-      for (const s of [1, -1]) { for (const zz of [8.9, 5.4]) K.column(b, s * 3.7, zz, 1.3, 8.2, 0.3, 'goldFine'); K.portal(b, s * 3.2, 2.6, 5.4, s * Math.PI / 2, 1.1, 2.4, {}); }
+      for (const s of [1, -1]) { for (const zz of [8.9, 5.4]) K.column(b, s * 3.7, zz, 1.3, 8.2, 0.3, 'pillarGold'); K.portal(b, s * 3.2, 2.6, 5.4, s * Math.PI / 2, 1.1, 2.4, {}); }
       b.at(0, 9.8, 4.6, 0, 1, () => K.thaiRoof(b, { ...roof, parts: [{ L: 6.2, W: 4.7, H: 6.6, y: 0.9 }, { L: 9.6, W: 4.7, H: 5.6, y: 0.2 }], ends: [1], figure: ['garuda', 'crown', 'unalom', 'viman'][k] })); // south Rama II, east Rama IV, north Rama I, west Rama III
     });
     b.prism(R3, [...K.moulding(3.3, 14, 2, 0.35), ...K.moulding(2.8, 16, 1.6, 0.3), ...K.moulding(2.4, 17.6, 1.4, 0.25), [2.1, 19]], 'pantheonPrang');
@@ -160,11 +160,11 @@ function prang8(b, x, z, mat) {
 }
 
 export function buildWatPhraKaew(engine) {
-  const b = new K.Builder();
+  const b = new K.Builder(); b.loc = 'kaew';
   b.spawn = { pos: [50, 0, -1.5], yaw: Math.PI / 2 + 0.16, pitch: 0.16 };
-  b.bounds = { walk: [-59, 59, -56, 45], fly: [-140, 150, -140, 130, 95] };
+  b.bounds = { walk: [-59, 59, -56, 45], fly: [-160, 160, -150, 140, 110] };
   b.shadowCenter = new THREE.Vector3(0, 0, -5); b.shadowRadius = 100;
-  b.box(420, 1, 420, 'grass', 0, -1.03, 0); b.box(150, 1, 134, 'paving', 6, -1, -5);
+  b.box(152, 1, 116, 'paving', 9, -1, -5.5);
   ubosot(b);
 
   // Than Phaithi terrace: seven stairs, N2 S3 E1 W1
@@ -210,11 +210,5 @@ export function buildWatPhraKaew(engine) {
   for (const [x, z] of [[47, 10], [44, -44], [-50, 12], [-54, -46], [-50, 34], [-48, 42], [-18, 42.5], [-38, 2], [44, 1.5]]) K.tree(b, x, z, 1.05, 'topiary', 0.65);
   for (let i = 0; i < 6; i++) { P.stoneMan(b, -42 + i * 15, 0, -2.2, 0, 1.7); }
 
-  // Grand Palace surroundings
-  b.box(260, 4, 1, 'white', 0, 0, -108); b.box(1, 4, 230, 'white', 118, 0, 5); b.box(1, 4, 230, 'white', -118, 0, 5);
-  const palace = (x, z, L, s) => b.at(x, 0, z, Math.PI / 2, s, () => { b.box(12, 9, L, 'white', 0, 0, 0); b.at(0, 9, 0, 0, 1, () => K.thaiRoof(b, { parts: [{ L: L * 0.6, W: 8, H: 9, y: 1 }, { L: L + 3, W: 8, H: 7.5, y: 0 }], field: 'roofGreen', border: 'roofOrange' })); });
-  palace(-40, 78, 44, 1); palace(24, 82, 50, 1.1); palace(-92, 40, 26, 0.8); b.prism(R3, K.mondopSpire(5, 26, 7), 'gold', { x: -40, z: 78, y: 16 }); b.prism(R3, K.mondopSpire(5, 26, 7), 'gold', { x: 24, z: 82, y: 19 });
-  for (let i = 0; i < 34; i++) { K.tree(b, -108 + i * 6.6, -96 - (i % 3) * 5, 1.3 + (i % 4) * 0.1); if (i < 26) { K.tree(b, 100 + (i % 2) * 7, -88 + i * 7.5, 1.3); K.tree(b, -100 - (i % 2) * 7, -88 + i * 7.5, 1.3); } if (i % 2) K.tree(b, -108 + i * 6.6, 110 + (i % 3) * 5, 1.4); }
-  P.city(b, [[-480, -170, -400, 400, 110, 8, 40], [170, 520, -400, 400, 140, 9, 80], [-170, 170, 170, 460, 70, 8, 40], [-170, 170, -470, -190, 60, 8, 26]], 11);
   return b.finish();
 }

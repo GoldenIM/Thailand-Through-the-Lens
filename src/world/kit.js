@@ -2,7 +2,8 @@ import { litAtNight } from '../core/night.js';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
-import { celestial, garuda, emblem, tint } from './sculpt.js';
+import { emblem, tint } from './sculpt.js';
+import { figureMaterial, yakHead, celestial, garudaFigure } from './figures.js';
 
 const V3 = THREE.Vector3;
 
@@ -14,28 +15,28 @@ export function materials() {
   const std = (tex, tile, o = {}) => {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, ...o });
     if (tex) {
-      for (const k of ['map', 'normalMap']) if (tex[k]) { tex[k].repeat.set(1 / tile, 1 / tile); m[k] = tex[k]; }
+      for (const k of ['map', 'normalMap']) if (tex[k]) { tex[k].repeat.set(1 / (tile[0] || tile), 1 / (tile[1] || tile)); m[k] = tex[k]; }
     }
     return m;
   };
-  const gold = T.goldRelief(), roof = (c) => std(T.roofTiles(c), 2.4, { roughness: 0.32, side: THREE.DoubleSide, envMapIntensity: 0.8 });
+  const gold = T.goldRelief(), roof = (c) => std(T.roofTiles(c), 2.5, { roughness: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.6 });
   const glass = (c) => std(T.glassMosaic(c), 1.6, { roughness: 0.25, metalness: 0.35 });
   mats = {
-    porcelain: std(T.porcelain(1), 2.8, { roughness: 0.42 }),
-    porcelainFine: std(T.porcelain(4, '#efe9da'), 1.7, { roughness: 0.38 }),
-    porcelainDark: std(T.porcelain(8, '#bdb9a4'), 2.6, { roughness: 0.45 }),
-    white: std(T.plaster('#efe9dc'), 4), ivory: std(T.plaster('#e9e5db'), 4, { roughness: 0.45 }), cream: std(T.plaster('#ddd1b6'), 4), stone: std(T.plaster('#8d8b84'), 2), darkstone: std(T.plaster('#6d7468'), 2),
+    porcelain: std(T.porcelainBands(1), [2.7, 5.2], { roughness: 0.5 }),
+    porcelainFine: std(T.porcelainChains(4), 1.5, { roughness: 0.46 }),
+    porcelainDark: std(T.porcelainLace(8), 2.1, { roughness: 0.52 }),
+    white: std(T.plaster('#ddd8cc'), 4), ivory: std(T.plaster('#d6d1c4'), 4, { roughness: 0.45 }), cream: std(T.plaster('#ddd1b6'), 4), stone: std(T.plaster('#8d8b84'), 2), darkstone: std(T.plaster('#6d7468'), 2),
     greenGranite: std(T.plaster('#5f7466'), 2, { roughness: 0.6 }), redwall: std(T.plaster('#7d2119'), 4, { roughness: 0.6 }),
-    marble: std(T.paving('#d9d6cd', '#a7a398', 8), 8, { roughness: 0.4 }), paving: std(T.paving('#b9ae9b', '#877d6d', 8, 4), 9, { roughness: 0.85 }),
+    marble: std(T.paving('#c4c0b5', '#8f8a7d', 8), 6, { roughness: 0.5 }), paving: std(T.paving('#a39a8a', '#6d6557', 8, 4), 6, { roughness: 0.88 }),
     marbleFloor: std(T.paving('#c9c2b4', '#5d564c', 4, 6), 4, { roughness: 0.18 }), grass: std(T.grass(), 5, { roughness: 1 }),
-    gold: std(gold, 2, { roughness: 0.3, metalness: 0.88 }), goldFine: std({ map: gold.map.clone(), normalMap: gold.normalMap.clone() }, 0.8, { roughness: 0.3, metalness: 0.85 }),
-    goldTile: std(T.glassMosaic('#efab3a', '#f6c55c', 9), 1.2, { roughness: 0.24, metalness: 0.9 }), goldPlain: std(null, 1, { color: '#e8a63c', roughness: 0.28, metalness: 0.92 }),
-    greenGlass: glass('#1f6d4c'), blueGlass: glass('#1d3f86'), redGlass: glass('#8d1f24'), whiteGlass: glass('#cfd8d2'), blueTile: std(T.glassMosaic('#4a7fae', '#e9e4d2', 12), 2, { roughness: 0.3 }),
-    roofOrange: roof('#b9501f'), roofGreen: roof('#1f5c3f'), roofBlue: roof('#27467f'), roofYellow: roof('#d09a2c'), roofRed: roof('#96301e'),
-    terracotta: std(T.plaster('#7d3527'), 1, { roughness: 0.6 }), doorGreen: std(null, 1, { color: '#1d4a36', roughness: 0.45 }), pantheonTile: std(T.glassMosaic('#2f4a94', '#8f9bc4', 21), 1.3, { roughness: 0.3, metalness: 0.15 }),
+    gold: std(gold, 1.7, { roughness: 0.36, metalness: 0.82 }), goldFine: std({ map: gold.map.clone(), normalMap: gold.normalMap.clone() }, 0.9, { roughness: 0.34, metalness: 0.82 }),
+    goldTile: std(T.goldCourses(), 1.9, { roughness: 0.34, metalness: 0.92 }), ogive: std(T.ogiveNet(), 2, { roughness: 0.34, metalness: 0.5 }), pillar: std(T.pillarGlass(), [0.76, 0.7], { roughness: 0.3, metalness: 0.55 }), pillarGold: std(T.pillarGlass('#d99a3c'), [0.6, 0.6], { roughness: 0.32, metalness: 0.65 }), goldPlain: std(null, 1, { color: '#d9a040', roughness: 0.32, metalness: 0.92 }),
+    greenGlass: glass('#1f6d4c'), blueGlass: glass('#1d3f86'), redGlass: glass('#8d1f24'), whiteGlass: glass('#cfd8d2'), blueTile: std(T.glassMosaic('#6d95a6', '#cfcdbd', 12), 1.1, { roughness: 0.3 }),
+    roofOrange: roof('#ad4a1c'), roofGreen: roof('#1f5c3f'), roofBlue: roof('#22375f'), roofYellow: roof('#d09a2c'), roofRed: roof('#96301e'),
+    terracotta: std(T.plaster('#7d3527'), 1, { roughness: 0.6 }), doorGreen: std(null, 1, { color: '#1d4a36', roughness: 0.45 }), lattice: std(null, 1, { color: '#3f8f6c', roughness: 0.4 }), pantheonTile: std(T.glassMosaic('#4a4b72', '#a58f6c', 21), 1, { roughness: 0.3, metalness: 0.15 }),
     wood: std(null, 1, { color: '#54160f', roughness: 0.5 }), black: std(null, 1, { color: '#17130f', roughness: 0.35 }), ceiling: std(T.ceilingStars(), 3, { roughness: 0.6 }),
     emerald: new THREE.MeshPhysicalMaterial({ color: '#38502c', roughness: 0.16, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.15, emissive: '#0c2413', emissiveIntensity: 0.6 }),
-    painted: std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), gilded: std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
+    painted: std(null, 1, { vertexColors: true, roughness: 0.42, metalness: 0.08 }), statue: std(null, 1, { vertexColors: true, roughness: 0.9 }), gilded: std(null, 1, { vertexColors: true, roughness: 0.3, metalness: 0.75 }),
     bark: std(null, 1, { color: '#5b4632', roughness: 1 }), khmer: std(T.plaster('#a39d8c'), 1.5, { roughness: 0.95 }),
   };
   ['#f4f1ea', '#7fa3cf', '#e3a6ad', '#86b592', '#a68bc0', '#b3d3e4', '#cf7466', '#e9c766'].forEach((c, i) => { const m = mats['prang' + i] = mats.porcelainFine.clone(); m.color.set(c); });
@@ -43,7 +44,8 @@ export function materials() {
   mats.leaf = leafMaterial();
   mats.city = std(T.windows(), 1, { roughness: 0.9 }); mats.land = std(null, 1, { color: '#7d8173', roughness: 1 });
   const ground = ['paving', 'grass', 'marble', 'marbleFloor'];
-  for (const [k, m] of Object.entries(mats)) { m.name = k; litAtNight(m, k === 'city' || k === 'land' ? k : k === 'leaf' || k === 'bark' ? 'leaf' : ground.includes(k) ? 'ground' : m.metalness > 0.6 ? 'metal' : 'temple'); }
+  for (const [k, m] of Object.entries(mats)) { m.name = k; litAtNight(m, k === 'city' || k === 'land' ? k : k === 'leaf' || k === 'bark' ? 'leaf' : ground.includes(k) ? 'ground' : k === 'painted' || k === 'gilded' ? k : m.metalness > 0.6 ? 'metal' : 'temple'); }
+  mats.figure = figureMaterial();
   return mats;
 }
 
@@ -132,7 +134,7 @@ export class Builder {
   constructor() {
     this.m = materials(); this.buckets = {}; this.inst = {}; this.solid = [];
     this.group = new THREE.Group(); this.stack = [new THREE.Matrix4()];
-    this.scans = []; this.interiors = []; this.noFly = []; this.ticks = [];
+    this.lights = []; this.scans = []; this.interiors = []; this.noFly = []; this.ticks = [];
   }
   get top() { return this.stack[this.stack.length - 1]; }
   mat4(x = 0, y = 0, z = 0, ry = 0, s = 1, rx = 0, rz = 0) {
@@ -175,8 +177,7 @@ export class Builder {
   interior(x, y, z, w, h, d, o = {}) { this.interiors.push({ box: this.worldBox(x, y, z, w, h, d), ...o }); }
   nofly(x, y, z, w, h, d) { this.noFly.push(this.worldBox(x, y, z, w, h, d)); }
   light(x, y, z, color, power, range) {
-    const l = new THREE.PointLight(color, power, range, 1.6);
-    l.position.set(x, y, z).applyMatrix4(this.top); this.group.add(l);
+    this.lights.push({ p: new V3(x, y, z).applyMatrix4(this.top), color, power, range }); // the engine owns the lamps
   }
   mesh(obj, x = 0, y = 0, z = 0, ry = 0, s = 1, shadow = true) {
     obj.applyMatrix4(this.top.clone().multiply(this.mat4(x, y, z, ry, s)));
@@ -202,18 +203,25 @@ export class Builder {
       e.list.forEach((x, i) => m.setMatrixAt(i, x));
       m.castShadow = e.shadow; m.receiveShadow = true; m.name = k; m.computeBoundingSphere(); this.group.add(m);
       const tris = (e.geo.index ? e.geo.index.count : e.geo.attributes.position.count) / 3;
-      if (tris > 1500 && e.mat !== 'leaf') { // detailed statues get a light version for the distance
-        const far = new THREE.InstancedMesh(coarse(e.geo, tris > 9000 ? 26 : 15), this.m[e.mat], e.list.length); far.castShadow = e.shadow; far.receiveShadow = true; far.name = k + 'Far'; this.group.add(far);
+      if (tris > 1500) { // detailed statues get a light version for the distance
+        const far = new THREE.InstancedMesh(e.geo.userData.far || (e.mat === 'leaf' ? (treeGeos.thin ||= thinLeaves(e.geo)) : e.mat.startsWith('face') ? yakHead(30) : coarse(e.geo, tris > 9000 ? 26 : 15)), this.m[e.mat], e.list.length); far.castShadow = e.shadow; far.receiveShadow = true; far.name = k + 'Far'; this.group.add(far);
         e.geo.computeBoundingSphere(); const r = e.geo.boundingSphere.radius, v = new THREE.Vector3();
-        this.lods.push({ m, far, items: e.list.map((x) => ({ x, p: new THREE.Vector3().setFromMatrixPosition(x), d: r * v.setFromMatrixScale(x).x * 13 })), sig: '' });
+        this.lods.push({ m, far, items: e.list.map((x) => ({ x, p: new THREE.Vector3().setFromMatrixPosition(x), d: e.mat === 'leaf' ? 70 : r * v.setFromMatrixScale(x).x * 13 })), sig: '' });
         for (const q of [m, far]) q.boundingSphere = m.boundingSphere.clone();
       }
     }
     this.updateLods(new THREE.Vector3(...this.spawn.pos));
-    this.collider = mergeVertices(mergeGeometries(this.solid));
+    this.collider = this.solid.length ? mergeVertices(mergeGeometries(this.solid)) : null;
     this.buckets = this.inst = this.solid = null;
     return this;
   }
+}
+
+// Distant trees keep every sixth leaf card, enlarged to fill the same crown.
+function thinLeaves(geo) {
+  const out = new THREE.BufferGeometry(), n = geo.attributes.position.count / 6, keep = []; for (let i = 0; i < n; i += 6) keep.push(i);
+  for (const k of Object.keys(geo.attributes)) { const a = geo.attributes[k], w = a.itemSize, d = new Float32Array(keep.length * 6 * w); keep.forEach((q, j) => { for (let i = 0; i < 6 * w; i++) d[j * 6 * w + i] = a.array[q * 6 * w + i]; if (k === 'position') for (let c = 0; c < 3; c++) { const o = j * 18 + c, m = (d[o] + d[o + 6]) / 2; for (let v = 0; v < 6; v++) d[o + v * 3] = m + (d[o + v * 3] - m) * 2.3; } }); out.setAttribute(k, new THREE.Float32BufferAttribute(d, w)); }
+  return out;
 }
 
 // Vertex-clustering decimation: snap to a grid, average each cell, drop collapsed triangles.
@@ -259,17 +267,17 @@ const mirrorX = (g) => {
   return m;
 };
 
-const chofaGeo = (() => { let g; return () => g ||= (() => {
+const chofaGeo = (() => { const g = {}; return (lite) => g[lite ? 1 : 0] ||= (() => {
   const s = new THREE.Shape();
   s.moveTo(-0.16, 0); s.quadraticCurveTo(-0.3, 0.5, 0.02, 0.85); s.quadraticCurveTo(0.42, 1.25, 0.1, 2.0);
   s.quadraticCurveTo(0.68, 1.35, 0.36, 0.95); s.lineTo(0.62, 0.86); s.lineTo(0.3, 0.68); s.quadraticCurveTo(0.14, 0.4, 0.22, 0);
-  const e = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 6 });
+  const e = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: !lite, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: lite ? 2 : 6 });
   e.translate(0, 0, -0.06); return e;
 })(); })();
 
 /* Thai gabled roof with telescoped sections. Ridge runs along local z; y=0 is the eave of the lowest layer.
  * parts: [{ L, W, H, y }] central (highest) first; W is half-width. */
-export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen', layers = 3, trim = 'gold', pediment = 'gold', scale = 1, ends = [1, -1], figure = 'kinnari' }) {
+export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen', layers = 3, trim = 'gold', pediment = 'gold', scale = 1, ends = [1, -1], figure = 'kinnari', teeth = true }) {
   const N = 5, cuts = layers === 3 ? [[0, 0.44], [0.41, 0.74], [0.71, 1]] : layers === 2 ? [[0, 0.6], [0.56, 1]] : [[0, 1]];
   for (const { L, W, H, y } of parts) {
     const curve = (t, k) => [W * t, y + H * Math.pow(1 - t, 1.28) - k * 0.32 * scale];
@@ -289,17 +297,17 @@ export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen',
           const [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = Math.hypot(bx - ax, by - ay), a = Math.atan2(by - ay, bx - ax);
           b.add(boxGeo(l + 0.06, 0.34 * scale, 0.2 * scale), trim, { x: sx * (ax + bx) / 2, y: (ay + by) / 2, z: e * z, rz: sx * a });
           const m = Math.max(1, Math.round(l / (0.42 * scale)));
-          for (let j = 0; j < m; j++) {
+          if (teeth) for (let j = 0; j < m; j++) {
             const f = (j + 0.5) / m;
             b.instance('teeth', teethGeo(), 'goldPlain', { x: sx * (ax + (bx - ax) * f + 0.12 * scale), y: ay + (by - ay) * f + 0.3 * scale, z: e * z, rz: sx * (a - 0.35), s: scale });
           }
         }
-        b.instance('chofa', chofaGeo(), 'goldPlain', { x: sx * (ex - 0.1 * scale), y: ey, z: e * z, ry: sx > 0 ? 0 : Math.PI, s: 0.6 * scale });
+        b.instance('chofa', chofaGeo(b.plain), 'goldPlain', { x: sx * (ex - 0.1 * scale), y: ey, z: e * z, ry: sx > 0 ? 0 : Math.PI, s: 0.6 * scale });
       }
     });
     b.box(0.3 * scale, 0.26 * scale, L, 'white', 0, y + H - 0.1 * scale, 0, { collide: false });
     for (const e of ends) {
-      b.instance('chofa', chofaGeo(), 'goldPlain', { x: 0, y: y + H, z: e * L / 2, ry: -e * Math.PI / 2, s: 1.15 * scale });
+      b.instance('chofa', chofaGeo(b.plain), 'goldPlain', { x: 0, y: y + H, z: e * L / 2, ry: -e * Math.PI / 2, s: 1.15 * scale });
       if (pediment) {
         const tp = layers === 1 ? 0.92 : 0.8, s = new THREE.Shape(), hw = curve(tp, 0);
         s.moveTo(-hw[0], hw[1]); s.lineTo(hw[0], hw[1]);
@@ -308,14 +316,14 @@ export function thaiRoof(b, { parts, field = 'roofOrange', border = 'roofGreen',
         const g = new THREE.ShapeGeometry(s);
         b.add(g, pediment, { z: e * (L / 2 - 0.5 * scale), ry: e > 0 ? 0 : Math.PI, collide: true });
         b.box(hw[0] * 2, 0.35 * scale, 0.5 * scale, trim, 0, hw[1] - 0.3 * scale, e * (L / 2 - 0.55 * scale), { collide: false });
-        b.instance('ped' + figure, pedFig(figure), 'gilded', { x: 0, y: hw[1] + H * 0.06, z: e * (L / 2 - 0.42 * scale), ry: e > 0 ? 0 : Math.PI, s: H * 0.44 });
+        if (!b.plain) b.instance('ped' + figure, pedFig(figure), figure === 'garuda' || figure === 'kinnari' || figure === 'deva' ? 'figure' : 'gilded', { x: 0, y: hw[1] + H * 0.06, z: e * (L / 2 - 0.42 * scale), ry: e > 0 ? 0 : Math.PI, s: H * 0.44 });
       }
     }
   }
 }
 let _teeth; const _ped = {};
 // Gable centrepiece: kinnari | deva | garuda | unalom | viman | crown
-const pedFig = (k) => (_ped[k] ||= tint(k === 'kinnari' || k === 'deva' ? celestial(k, 26) : k === 'garuda' ? garuda(34) : emblem(k), ['#f0c050', '#dc9a34', '#f8d880']));
+const pedFig = (k) => (_ped[k] ||= k === 'kinnari' || k === 'deva' ? celestial(k) : k === 'garuda' ? garudaFigure() : tint(emblem(k), ['#f0c050', '#dc9a34', '#f8d880']));
 const teethGeo = () => (_teeth ||= new THREE.ConeGeometry(0.11, 0.5, 4, 1).toNonIndexed());
 
 // Square column with redented corners, lotus capital.
@@ -419,14 +427,14 @@ function treeGeo(kind) {
   const blobs = kind === 'topiary' ? [[0, 1.1, 0, 0.42], [0.62, 1.7, 0.1, 0.36], [-0.55, 1.9, -0.1, 0.34], [0.05, 2.5, 0.05, 0.46]]
     : Array.from({ length: 13 }, (_, i) => { const a = i * 2.4, d = 1.9 * Math.sqrt(i / 13); return [Math.cos(a) * d, 4.6 + (1 - d / 2.2) * 1.7 + r() * 0.5, Math.sin(a) * d, 1.1 + r() * 0.35]; });
   for (const [bx, by, bz, R] of blobs) {
-    const n = kind === 'topiary' ? 150 : 120, size = kind === 'topiary' ? 0.2 : 0.62;
+    const n = kind === 'topiary' ? 420 : 120, size = kind === 'topiary' ? 0.12 : 0.62;
     for (let i = 0; i < n; i++) {
       const u = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - u * u), N = new V3(q * Math.cos(a), u, q * Math.sin(a));
       const C = N.clone().multiplyScalar(R * (0.72 + r() * 0.34)).add(new V3(bx, by, bz));
       const X = new V3(r() - 0.5, r() - 0.5, r() - 0.5).cross(N).normalize(), Y = N.clone().cross(X).addScaledVector(N, (r() - 0.5) * 1.2).normalize();
       const P = (sx, sy) => C.clone().addScaledVector(X, sx * size).addScaledVector(Y, sy * size).toArray();
       pos.push(...P(-1, -1), ...P(1, -1), ...P(1, 1), ...P(-1, -1), ...P(1, 1), ...P(-1, 1)); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
-      const shade = 0.42 + 0.4 * (u * 0.5 + 0.5) + r() * 0.18; c.setHSL(0.27 + r() * 0.04, 0.42, 0.34 * shade + 0.05);
+      const shade = 0.42 + 0.4 * (u * 0.5 + 0.5) + r() * 0.18; c.setHSL(0.245 + r() * 0.05, 0.3, (kind === 'topiary' ? 0.2 : 0.27) * shade + 0.03);
       const M = N.clone().add(new V3(0, 0.35, 0)).normalize();
       for (let k = 0; k < 6; k++) { nor.push(M.x, M.y, M.z); col.push(c.r, c.g, c.b); }
     }

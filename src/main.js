@@ -1,6 +1,7 @@
 import '@fontsource/sarabun/400.css'; import '@fontsource/sarabun/600.css'; import '@fontsource/sarabun/700.css'; import '@fontsource/chonburi/400.css';
 import './ui/style.css';
 import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { Engine, LIGHTS } from './core/engine.js';
 import { Player } from './core/player.js';
 import { findTarget, subjectsInFrame } from './core/scan.js';
@@ -11,7 +12,11 @@ import { LOCATIONS, byId } from './data/discoveries.js';
 import { buildWatArun } from './world/watArun.js';
 import { buildWatPhraKaew } from './world/watPhraKaew.js';
 import { droneModel } from './world/drone.js';
-import { flightSpots, Departure, gateway } from './core/flight.js';
+import { materials } from './world/kit.js';
+import { sculptAhead } from './world/studio.js';
+import { buildRiverside } from './world/riverside.js';
+import { flightSpots, Departure, Crossing, routeStart } from './core/flight.js';
+import { nearest, toMap, between } from './core/atlas.js';
 
 const BUILD = { arun: buildWatArun, kaew: buildWatPhraKaew }, PHOTO = [1620, 1080], ASPECT = 1.5;
 const $ = (s) => document.querySelector(s), ui = $('#ui'), canvas = $('#view');
@@ -30,7 +35,7 @@ ui.innerHTML = `
 
 const engine = new Engine(canvas), player = new Player(engine.camera), worlds = {};
 const G = { state: 'menu', loc: null, raised: false, grid: true, light: 'day', target: null, scan: null, last: null, names: true, tour: false, travel: null };
-const drone = droneModel(); engine.scene.add(drone); let spots = [];
+const drone = droneModel(); engine.scene.add(drone); let spots = [], tags = [];
 try { player.fpv = localStorage.getItem('ttl-drone-view') === 'fpv'; } catch { /* storage blocked */ }
 const panels = new Panels(ui, { opened() { player.keys.clear(); unlock(); }, closed() { if (G.state === 'play') lock(); else menu(); } });
 const show = (s, on) => $(s).classList.toggle('hide', !on);
@@ -38,27 +43,28 @@ const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 let toastT; const toast = (t, ms = 2600) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); };
 
 /* ---------- loading ---------- */
-async function loadWorld(loc, light) { // pass a light to swap scenes behind the travel veil
-  if (G.loc === loc) return;
-  const L = $('#load'), bar = (p) => (L.querySelector('i').style.width = p + '%');
-  if (!light) { L.style.opacity = 1; L.classList.remove('hide'); } L.querySelector('.disp').textContent = `กำลังเตรียม${LOCATIONS[loc].short}`; bar(12); await wait(60);
-  const b = (worlds[loc] ||= BUILD[loc](engine)); bar(70); await wait();
-  engine.setWorld(b); G.loc = loc; player.setWorld(b); G.light = light || (loc === 'arun' ? 'dawn' : 'day'); engine.setLight(G.light); bar(88); await wait();
-  engine.update(0); engine.render(); bar(100); await wait(80);
-  if (!light) { L.style.opacity = 0; setTimeout(() => L.classList.add('hide'), 600); }
+async function loadAll() { // both temples and the river between them live in one scene
+  const L = $('#load'), step = async (p, s) => { L.querySelector('i').style.width = p + '%'; if (s) L.querySelector('.disp').textContent = s; await wait(50); };
+  L.style.opacity = 1; L.classList.remove('hide'); await step(4, 'กำลังปั้นประติมากรรม'); const figures = sculptAhead(); await wait(0); materials(); await step(14, 'กำลังเตรียมแม่น้ำเจ้าพระยา'); const river = (player.river = buildRiverside(engine)); await step(40, 'กำลังปั้นประติมากรรม'); await figures; await step(56, 'กำลังเตรียมวัดอรุณ'); worlds.arun = BUILD.arun(engine);
+  await step(72, 'กำลังเตรียมวัดพระแก้ว'); worlds.kaew = BUILD.kaew(engine); await step(88);
+  for (const [k, w] of Object.entries(worlds)) { const q = new THREE.Sphere(); w.bvh = new MeshBVH(w.collider); w.envClear = (p, r) => { toMap(k, p, q.center); q.radius = r; return !river.bvh.intersectsSphere(q); }; }
+  engine.adopt(worlds, river); goTo('arun'); for (const w of Object.values(worlds)) w.group.visible = true; engine.update(0); engine.render(); await step(100); await wait(60); L.style.opacity = 0; setTimeout(() => L.classList.add('hide'), 600);
+}
+function goTo(loc) {
+  if (G.loc === loc) return; G.loc = loc; engine.setWorld(worlds[loc]); player.setWorld(worlds[loc]); G.light = loc === 'arun' ? 'dawn' : 'day'; engine.setLight(G.light);
 }
 
 /* ---------- menu ---------- */
 function menu() {
   G.state = 'menu'; G.travel = null; $('#veil').classList.remove('on'); sfx.drone(0); raise(false); show('#hud', false); show('#pause', false); show('#menu', true); unlock();
   $('#menu').innerHTML = `<div class="col"><h1>Thailand<br>Through the Lens</h1><p class="lead">เดินชมวัดไทยในฐานะช่างภาพ บินโดรน ถ่ายภาพ และสแกนเพื่อเรียนรู้เรื่องราวเบื้องหลัง</p>
-    ${Object.entries(LOCATIONS).map(([k, l]) => { const s = stats(k); return `<button class="place" data-loc="${k}"><div class="disp n">${l.th}</div><div class="m">${l.note}</div><div class="p"><span>ค้นพบแล้ว ${s.n}/${s.of}</span><div class="meter"><i style="width:${s.n / s.of * 100}%"></i></div></div></button>`; }).join('')}
-    <div class="row"><button data-j>สมุดบันทึก</button><button data-h>วิธีเล่น</button></div></div>`;
+    ${Object.entries(LOCATIONS).map(([k, l]) => `<button class="place" data-loc="${k}"><div class="disp n">${l.th}</div></button>`).join('')}
+    <div class="row"><button data-j>สมุดบันทึก</button><button data-h>วิธีเล่น</button></div><p class="credit">ผังเมืองและแม่น้ำ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> (ODbL)</p></div>`;
   $('#menu').querySelectorAll('[data-loc]').forEach((b) => (b.onclick = () => enter(b.dataset.loc)));
   $('#menu [data-j]').onclick = () => panels.journal(); $('#menu [data-h]').onclick = () => panels.help();
 }
 async function enter(loc) {
-  initAudio(); show('#menu', false); await loadWorld(loc);
+  initAudio(); show('#menu', false); goTo(loc);
   player.setWorld(engine.world); G.state = 'play'; panels.loc = loc; show('#hud', true); setSpots(); hud(); lock();
 }
 
@@ -91,7 +97,7 @@ addEventListener('keydown', (e) => {
   if (panels.open) { if (e.code === 'Escape' || e.code === 'KeyJ') panels.close(); return; }
   if (G.state !== 'play') return;
   if (e.code === 'Escape' && !locked) return $('#pause').classList.contains('hide') ? pause() : lock();
-  if (!playing() || G.travel) return;
+  if (!playing()) return;
   if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   player.keys.add(e.code); if (e.repeat) return; player.press(e.code);
   const k = { KeyF: () => raise(!G.raised), KeyE: startScan, KeyJ: () => panels.journal('guide'), KeyH: () => panels.help(), KeyG: () => { G.grid = !G.grid; $('#vf .grid').classList.toggle('hide', !G.grid); },
@@ -111,7 +117,7 @@ function setSpots() {
   spots = flightSpots(engine.world, G.loc); G.tour = false;
   $('#spots').innerHTML = spots.map((s, i) => `<button data-i="${i}"><kbd>${i + 1}</kbd>${s.th}</button>`).join('') + '<button data-i="tour"><kbd>R</kbd>บินชมรอบวัด</button>' + elsewhere().map((l, i) => `<button data-to="${l}">${i ? '' : '<kbd>0</kbd>'}บินไป${LOCATIONS[l].short}</button>`).join('');
   $('#spots').querySelectorAll('button').forEach((b) => (b.onclick = () => { b.blur(); if (G.travel) return; if (b.dataset.to) travel(b.dataset.to); else if (b.dataset.i === 'tour') tour(); else { G.tour = false; flyTo(+b.dataset.i); } }));
-  $('#labels').innerHTML = spots.map((s) => `<div><b>${s.th}</b><i></i></div>`).join('');
+  tags = [...spots, ...elsewhere().map((l) => ({ far: l, th: LOCATIONS[l].short, top: new THREE.Vector3(0, l === 'arun' ? 68 : 46, 0).applyMatrix4(between(l, G.loc)) }))]; $('#labels').innerHTML = tags.map((s) => `<div><b>${s.th}</b><i></i></div>`).join('');
 }
 function flyTo(i) {
   const s = spots[i]; if (!s || G.scan) return false;
@@ -121,32 +127,33 @@ function flyTo(i) {
 }
 function tour() { if (G.tour) { G.tour = false; toast('หยุดบินชมรอบวัด โดรนยังวนอยู่ที่เดิม'); return hud(); } if (flyTo(0)) { G.tour = true; toast('บินชมรอบวัด กดปุ่มบินเพื่อควบคุมเอง'); hud(); } }
 const elsewhere = () => Object.keys(LOCATIONS).filter((l) => l !== G.loc);
-// Fly from one temple to another. The scenes stay separate: they are swapped while haze covers the view.
-async function travel(loc) {
+// Fly from one temple to the other along the river. Any flight key takes over the controls at once.
+function travel(loc) {
   if (!loc || G.travel || G.scan || busy) return; if (G.raised) raise(false); G.tour = false;
   if (player.mode === 'walk') { if (player.toggleDrone() === 'indoors') return toast('ใช้โดรนได้เฉพาะพื้นที่กลางแจ้ง'); sfx.drone(0.035); }
-  const [ax, az] = LOCATIONS[G.loc].map, [bx, bz] = LOCATIONS[loc].map, dx = bx - ax, dz = bz - az;
-  const out = new Departure(player.bvh, engine.world, player.pos, gateway(engine.world, dx, dz));
-  if (!out.ok) return toast('ตรงนี้ไม่มีทางบินโล่ง ลองบินสูงขึ้นก่อน');
-  const trip = (G.travel = { loc }), live = () => G.travel === trip, veil = $('#veil'); player.keys.clear(); player.auto = out; hud(); sfx.soft();
-  while (live() && out.t < out.dur - 0.9) await wait(40);
-  if (!live()) return;
-  veil.style.background = engine.L.fog; veil.classList.toggle('dark', !!engine.L.night); veil.firstChild.textContent = `กำลังบินไป${LOCATIONS[loc].short}`; veil.classList.add('on');
-  while (live() && !out.done) await wait(40);
-  await wait(150); if (!live()) return;
-  await loadWorld(loc, G.light); if (!live()) return;
-  setSpots(); G.spot = 0; panels.loc = loc; const ok = player.arrive(gateway(engine.world, -dx, -dz), spots[0]);
-  G.travel = null; if (!ok) player.settle(); hud(); await wait(120); veil.classList.remove('on');
+  const out = new Departure(player.bvh, engine.world, player.pos, routeStart(G.loc)); if (!out.ok) return toast('ตรงนี้ไม่มีทางบินโล่ง ลองบินสูงขึ้นก่อน');
+  G.travel = { loc }; player.auto = out; hud(); sfx.soft(); toast('กำลังบินข้ามแม่น้ำเจ้าพระยา กด Shift เพื่อเร่ง หรือกด W A S D เพื่อบินเอง', 4200);
 }
+function handoff() { // the temple nearer to the drone becomes the active one
+  if (player.mode !== 'drone' || G.raised || G.scan) return; if (player.auto && !player.auto.crossing) return;
+  const [a, b] = nearest(toMap(G.loc, player.pos, hv)); if (a[0] === G.loc || b[1] - a[1] < 50) return;
+  G.loc = a[0]; player.cross(worlds[G.loc]); engine.setWorld(worlds[G.loc]); engine.follow(player.pos); panels.loc = G.loc; const t = G.tour; setSpots(); G.tour = t; G.spot = 0; hud();
+}
+const hv = new THREE.Vector3();
 let wasAuto = null; const lv = new THREE.Vector3();
 function flightTick(dt, on) {
+  handoff(); if (player.auto?.crossing) player.auto.fast = player.keys.has('ShiftLeft') || player.keys.has('ShiftRight');
+  if (G.travel) {
+    const A = player.auto; if (!A) { G.travel = null; toast('ควบคุมโดรนเองแล้ว'); hud(); } else if (A.leaving && A.done) player.auto = new Crossing(G.loc, player.pos, player.vel);
+    else if (A.crossing && A.done) { G.travel = null; if (flyTo(0)) player.auto.rolling = true; else player.auto = null; hud(); } else if (!A.leaving && !A.crossing) G.travel = null;
+  }
   if (player.auto !== wasAuto) { wasAuto = player.auto; if (!wasAuto) G.tour = false; hud(); }
   if (on && G.tour && player.auto?.held > 11 && !G.raised) for (let k = 1; k <= spots.length; k++) if (flyTo((G.spot + k) % spots.length)) break;
   drone.visible = player.mode === 'drone' && !G.raised && player.trail > 0.7;
   if (drone.visible) { drone.position.copy(player.pos); drone.rotation.set(0, player.sy, 0); drone.userData.body.rotation.set(player.lean, 0, player.bank * 1.25, 'YXZ'); drone.userData.spin(dt); }
   const show = player.mode === 'drone' && !G.raised && G.names, box = $('#labels'); box.classList.toggle('hide', !show); if (!show) return;
   const w = innerWidth, h = innerHeight, used = [];
-  [...box.children].map((e, i) => { lv.copy(spots[i].top); const d = lv.distanceTo(engine.camera.position); lv.project(engine.camera); return { e, i, d, x: (lv.x * 0.5 + 0.5) * w, y: (0.5 - lv.y * 0.5) * h, z: lv.z }; }).sort((a, b) => a.d - b.d).forEach((q) => {
+  [...box.children].map((e, i) => { lv.copy(tags[i].top); const d = lv.distanceTo(engine.camera.position); if (tags[i].far) { const s = `${tags[i].th} ${Math.round(d / 10) * 10} ม.`; if (e.firstChild.textContent !== s) e.firstChild.textContent = s; } lv.project(engine.camera); return { e, i, d, x: (lv.x * 0.5 + 0.5) * w, y: (0.5 - lv.y * 0.5) * h, z: lv.z }; }).sort((a, b) => a.d - b.d).forEach((q) => {
     const vis = q.z < 1 && q.x > 60 && q.x < w - 60 && q.y > 120 && q.y < h - 150 && q.d > 16; let len = 34; // stack names that would overlap
     if (vis) { while (len < 160 && used.some(([x, y]) => Math.abs(x - q.x) < 150 && Math.abs(y - (q.y - len)) < 26)) len += 13; used.push([q.x, q.y - len]); }
     q.e.style.opacity = vis ? 1 : 0; if (vis) { q.e.style.transform = `translate(${q.x.toFixed(1)}px, ${(q.y - len).toFixed(1)}px)`; q.e.lastChild.style.height = len - 13 + 'px'; }
@@ -227,9 +234,9 @@ const clock = new THREE.Timer(); let T = 0, lodT = 0;
 function tick(now) {
   clock.update(now); const dt = Math.min(clock.getDelta(), 0.1); T += dt;
   if (!engine.world || !$('#load').classList.contains('hide') && $('#load').style.opacity !== '0') return;
-  for (const f of engine.world.ticks) f(dt, T);
+  for (const f of engine.world.ticks) f(dt, T); for (const f of engine.river.ticks) f(dt, T); engine.high = G.state === 'menu' || player.mode === 'drone'; engine.nearRiver = G.loc === 'arun' && engine.camera.position.x > 52;
   if (G.state === 'menu') { drone.visible = false; // slow aerial pass behind the title
-    const a = T * 0.03 + (G.loc === 'arun' ? 1.0 : 0.6), c = engine.camera, R = G.loc === 'arun' ? 92 : 84; engine.ambient = 1;
+    const a = T * 0.03 + (G.loc === 'arun' ? 1.0 : 0.6), c = engine.camera, R = G.loc === 'arun' ? 112 : 92; engine.ambient = 1;
     c.position.set(Math.sin(a) * R, 38, Math.cos(a) * R - 6); c.fov = 48; c.lookAt(-Math.cos(a) * 22, 20, Math.sin(a) * 22 - 6); c.updateProjectionMatrix(); c.updateMatrixWorld();
   } else {
     const on = playing(); if (G.raised && on) { const z = player.keys.has('KeyZ'), x = player.keys.has('KeyX'); if (z && x) player.roll = 0; else player.roll = THREE.MathUtils.clamp(player.roll + ((z ? 1 : 0) - (x ? 1 : 0)) * dt * 0.6, -0.8, 0.8); }
@@ -240,10 +247,10 @@ function tick(now) {
     }
     if (on) updateTarget(dt);
   }
-  if ((lodT += dt) > 0.2) { lodT = 0; engine.world.updateLods(engine.camera.position); }
+  if ((lodT += dt) > 0.2) { lodT = 0; engine.world.updateLods(engine.camera.position); engine.follow(engine.camera.position); }
   engine.update(dt); if (!panels.open || G.state === 'menu') engine.render();
 }
 
 await Promise.all([store.load(), document.fonts.ready]);
-await loadWorld('arun'); menu(); engine.renderer.setAnimationLoop(tick);
+await loadAll(); menu(); engine.renderer.setAnimationLoop(tick);
 if (import.meta.env.DEV) window.__game = { G, player, engine, store, panels, enter, raise, shoot, startScan, capture, tick, THREE };

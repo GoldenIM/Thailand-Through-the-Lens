@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import * as K from './kit.js';
 import * as P from './parts.js';
+import { FRAMES } from '../core/atlas.js';
+import { WEST } from './riverside.js';
 
 const R3 = K.redent(3, 0.075), R2 = K.redent(2, 0.11), OCT = K.poly(8);
 
@@ -82,13 +84,16 @@ function satellite(b, x, z) {
 function mondop(b, k) {
   b.at(0, 0, 0, k * Math.PI / 2, 1, () => b.at(0, 0.9, 28, 0, 1, () => {
     b.prism(R2, [...K.moulding(2.5, 0, 1.5, 0.25), [2.1, 1.5], [2.1, 2.6], [2.5, 2.8], [2.5, 3.1]], 'porcelain');
-    P.bearers(b, 'yak', 2.25, 1.5, 1.15, 1.9, 0, 0.95, 'yakWhite');
-    for (const s of [1, -1]) { // tall closed chamber with green lattice windows (photos 07-01 to 07-04), open to the outside here so the story inside can be seen
-      for (const t of [1, -1]) b.prism(R2, [[0.5, 3.1], [0.42, 3.5], [0.4, 7.5], [0.55, 7.9]], 'porcelainFine', { x: s * 1.75, z: t * 1.6 });
-      b.box(0.24, 4.7, 3, 'porcelainFine', s * 2, 3.1, 0); b.box(0.12, 3.3, 1.1, 'doorGreen', s * 2.13, 3.8, 0, { collide: false }); for (let i = 1; i < 8; i++) b.box(0.05, 0.05, 1.1, 'greenGlass', s * 2.2, 3.8 + i * 0.41, 0, { collide: false });
-    }
-    b.box(3.4, 4.7, 0.24, 'redwall', 0, 3.1, -1.7); b.box(1.3, 3.3, 0.12, 'doorGreen', 0, 3.8, -1.86, { collide: false });
-    b.at(0, 3.1, -0.1, 0, 0.88, () => P.lifeScene(b, ['sermon', 'enlightenment', 'birth', 'parinirvana'][k])); // k: south, east, north, west
+    // demons carry the north and south mondops, white-faced celestials the east and west ones
+    if (k % 2) P.bearers(b, 'deva', 2.25, 1.5, 1.15, 1.9, 0, 0.95, 'devaWhite'); else P.bearers(b, 'yak', 2.25, 1.5, 1.15, 1.9, 0, 0.95, 'yakWhite');
+    // closed chamber: a stepped tiled body with a tall green lattice window on every porch (photos 07-01 to 07-04). The images inside are not open to view.
+    b.prism(R2, [[1.95, 3.1], [1.8, 3.35], [1.74, 3.7], [1.74, 7.3], [1.86, 7.6], [2.0, 7.9]], 'porcelainFine');
+    for (let i = 0; i < 4; i++) { const out = i % 2 ? 2.3 : 2.08; b.at(0, 0, 0, i * Math.PI / 2, 1, () => {
+      b.box(1.7, 4.8, out, 'porcelainFine', 0, 3.1, out / 2); b.box(1.95, 0.3, out + 0.12, 'porcelain', 0, 3.1, (out + 0.12) / 2); b.box(1.95, 0.34, out + 0.12, 'porcelain', 0, 7.56, (out + 0.12) / 2);
+      for (const s of [1, -1]) b.box(0.3, 4.2, 0.16, 'porcelain', s * 0.72, 3.38, out + 0.05, { collide: false });
+      b.box(0.86, 3.5, 0.06, 'doorGreen', 0, 3.75, out + 0.02, { collide: false }); for (const s of [1, -1]) b.box(0.07, 3.6, 0.12, 'white', s * 0.46, 3.7, out + 0.04, { collide: false }); for (const y of [3.66, 7.24]) b.box(1, 0.08, 0.12, 'white', 0, y, out + 0.04, { collide: false });
+      for (let j = 0; j < 13; j++) b.box(0.86, 0.035, 0.05, 'lattice', 0, 3.86 + j * 0.27, out + 0.06, { collide: false }); for (let j = -1; j <= 1; j++) b.box(0.035, 3.5, 0.05, 'lattice', j * 0.22, 3.75, out + 0.06, { collide: false });
+    }); }
     b.prism(R2, [[2.3, 7.9], [2.6, 8.1], [2.6, 8.5]], 'porcelainFine');
     b.at(0, 8.5, 0, 0, 1, () => { for (const ry of [0, Math.PI / 2]) b.at(0, 0, 0, ry, 1, () => K.thaiRoof(b, { parts: [{ L: 5.8, W: 1.7, H: 1.8, y: 0 }], field: 'roofYellow', border: 'roofGreen', layers: 1, scale: 0.45, trim: 'porcelainFine', pediment: 'porcelainFine' })); });
     b.prism(R2, K.mondopSpire(1.7, 7.5, 5), 'porcelainDark', { y: 9.3 });
@@ -122,26 +127,23 @@ function chineseSala(b, x, z) {
   });
 }
 
-function boat(b, kind) {
-  const g = new THREE.Group(), M = b.m, add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const s = new THREE.Shape(), L = kind ? 9 : 7, w = kind ? 2.1 : 0.85; s.moveTo(-L, -w * 0.5); s.quadraticCurveTo(0, -w * 1.2, L, -0.08); s.lineTo(L, 0.08); s.quadraticCurveTo(0, w * 1.2, -L, w * 0.5);
-  const hull = add(new THREE.ExtrudeGeometry(s, { depth: kind ? 1.3 : 0.7, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: kind ? '#e8e2d2' : '#7b3f22', roughness: 0.5 }), 0, -0.3, 0); hull.rotation.x = -Math.PI / 2;
-  add(new THREE.BoxGeometry(L * 1.15, 0.12, w * 1.9), new THREE.MeshStandardMaterial({ color: kind ? '#c76a2a' : '#2f6f9a', roughness: 0.6 }), -1, kind ? 3.2 : 2.1, 0);
-  for (const sx of [-0.62, -0.2, 0.2, 0.44]) for (const sz of [1, -1]) add(new THREE.BoxGeometry(0.08, kind ? 2.4 : 1.8, 0.08), M.white, sx * L - 0.4, kind ? 2 : 1.2, sz * w * 0.85);
-  return g;
-}
-
 export function buildWatArun(engine) {
   const b = new K.Builder();
-  b.spawn = { pos: [58.5, 0, 0], yaw: Math.PI / 2, pitch: 0.2 };
-  b.bounds = { walk: [-50, 71, -123, 47], fly: [-130, 210, -190, 130, 110] };
-  b.shadowCenter = new THREE.Vector3(4, 0, -34); b.shadowRadius = 112;
-  // ground & river
-  b.box(220, 1, 330, 'grass', -49, -1.02, -30); b.box(116, 1, 178, 'paving', 3.5, -1, -38);
-  b.box(1.2, 1.1, 178, 'greenGranite', 62, 0, -38, { collide: false }); b.wall(1.2, 1.4, 86, 62, 0, -84 + 0.0); b.wall(1.2, 1.4, 46, 62, 0, 28);
-  b.box(3, 4, 330, 'stone', 62, -4.2, -30); b.box(1.25, 1.12, 9, 'marble', 62, -1.08, 0);
-  b.box(14, 0.6, 8, 'wood', 68, -0.6, 0); for (const s of [1, -1]) { K.balustrade(b, 62.6, s * 3.8, 74, s * 3.8, 0); b.lathe([[0.25, -4], [0.25, 3], [0, 3.3]], 'wood', { x: 74, z: s * 4.4, seg: 8, collide: false }); }
-  b.group.add(engine.water(220, 900, 171, -1.7, -30));
+  b.loc = 'arun'; b.spawn = { pos: [82, 0, 0], yaw: Math.PI / 2, pitch: 0.22 };
+  b.bounds = { walk: [-101, 118, -127, 48], fly: [-160, 150, -180, 110, 118] };
+  b.shadowCenter = new THREE.Vector3(-4, 0, -38); b.shadowRadius = 122;
+  // ground up to the real river bank, with a balustrade and a pier
+  const bank = WEST.map(([x, z]) => new THREE.Vector3(x, 0, z).applyMatrix4(FRAMES.arun.inv)).filter((p) => p.z > -190 && p.z < 120 && p.x > 0).map((p) => [p.x, p.z]), edge = (z) => { for (let i = 0; i < bank.length - 1; i++) if (bank[i][1] <= z && bank[i + 1][1] > z) return bank[i][0] + (bank[i + 1][0] - bank[i][0]) * (z - bank[i][1]) / (bank[i + 1][1] - bank[i][1]); return bank.at(-1)[0]; };
+  const line = [[edge(-130), -130], ...bank.filter((p) => p[1] > -130 && p[1] < 51), [edge(51), 51]], ground = (P, y, mat, solid) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: 1, bevelEnabled: false }); g.rotateX(-Math.PI / 2); b.add(g, mat, { y: y - 1, collide: solid }); };
+  ground([[-105, -130], ...line, [-105, 51]], 0, 'paving', true);
+  for (const [x0, x1, z0, z1] of [[-10, 40, -116, -78], [-10, 38, -70, -45], [36, 66, -44, -30], [-100, -40, 6, 46], [-30, 34, 39, 48], [44, 70, 24, 46]]) { b.box(x1 - x0, 0.16, z1 - z0, 'grass', (x0 + x1) / 2, 0, (z0 + z1) / 2); b.box(x1 - x0 + 0.5, 0.12, z1 - z0 + 0.5, 'ivory', (x0 + x1) / 2, 0, (z0 + z1) / 2, { collide: false }); }
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 9));
+    for (let k = 0; k < n; k++) { const f = (q) => [ax + (bx - ax) * q / n - 0.8, az + (bz - az) * q / n], [px, pz] = f(k), [qx, qz] = f(k + 1); if (Math.abs((pz + qz) / 2) < 5.2) continue; K.balustrade(b, px, pz, qx, qz, 0, 'white'); }
+    b.at((ax + bx) / 2 - 0.5, 0, (az + bz) / 2, Math.atan2(-(bz - az), bx - ax), 1, () => { if (Math.abs((az + bz) / 2) > 6) b.wall(l, 1.5, 0.6, 0, 0, 0); });
+  }
+  const PX = edge(0); for (const s of [1, -1]) b.wall(0.6, 1.5, 24, PX - 0.6, 0, s * 17); b.wall(0.4, 2, 9, PX + 13.6, 0, 0); // pier
+  b.box(16, 0.5, 8, 'wood', PX + 6, -0.5, 0); for (const s of [1, -1]) { K.balustrade(b, PX, s * 3.8, PX + 13.6, s * 3.8, 0, 'white'); for (const x of [1, 7, 13]) b.lathe([[0.22, -4], [0.22, 2.6], [0, 2.9]], 'redwall', { x: PX + x, z: s * 4.4, seg: 8, collide: false }); }
 
   centralPrang(b);
   for (const s of [1, -1]) for (const t of [1, -1]) satellite(b, s * 25, t * 25);
@@ -152,10 +154,10 @@ export function buildWatArun(engine) {
     P.hall(b, { hw: 3.2, hl: 5, ph: 0.8, wh: 4.2, porch: 2.2, aisle: 0.6, colR: 0.28, roofH: 4.6, sideDoors: false, interior: false, windows: 3, door: [1.5, 2.7], field: 'roofOrange', border: 'roofBlue', layers: 2, winSpire: false, spacing: 3, col: 'white' });
     b.scan(s < 0 ? 'wa_botnoi' : 'wa_vihara', 0, 5, 0, 9, 10, 16, { max: 42 });
   });
-  for (const z of [-58, -40, -24, 24, 34, 44]) chineseSala(b, 56, z);
+  for (const z of [-92, -66, -40, -16, 18, 38]) chineseSala(b, edge(z) - 6, z);
 
   // ubosot inside its cloister
-  const cx = -14, cz = -88;
+  const cx = -63, cz = -97; // offset from the prang as on the map
   b.at(cx, 0, cz, Math.PI / 2, 1, () => {
     P.hall(b, { name: 'พระอุโบสถ', hw: 7, hl: 13.5, ph: 1.5, wh: 8.2, porch: 3.4, aisle: 2.6, wall: 'porcelainFine', col: 'porcelainFine', roofH: 9.5, field: 'roofYellow', border: 'roofGreen', figure: 'deva', centre: false, windows: 6 });
     b.at(0, 1.5, 13.6, 0, 1, () => { // bussabok shrine between the front doors
@@ -174,35 +176,25 @@ export function buildWatArun(engine) {
     for (let i = 0; i < 4; i++) for (const s of [1, -1]) P.mural(b, i * 2 + (s > 0 ? 1 : 0), s * 6.26, 7, -10 + i * 6.6, -s * Math.PI / 2, 6.3, 2.9);
     b.scan('wa_ubosot', 0, 10, 0, 21, 20, 35, { max: 75 });
   });
-  const X0 = -47, X1 = 19, Z0 = -114, Z1 = -62, run = (x, z, ry, len) => P.gallery(b, x, z, ry, len, { buddhas: true, field: 'roofGreen', border: 'roofOrange' });
+  const X0 = cx - 33, X1 = cx + 33, Z0 = cz - 26, Z1 = cz + 26, run = (x, z, ry, len) => P.gallery(b, x, z, ry, len, { buddhas: true, field: 'roofGreen', border: 'roofOrange' });
   run(X0, cz, Math.PI, Z1 - Z0); run((X0 + X1) / 2, Z0, Math.PI / 2, X1 - X0 + 5); run((X0 + X1) / 2, Z1, -Math.PI / 2, X1 - X0 + 5);
   const half = (Z1 - Z0) / 2 - 4.5; run(X1, Z0 + half / 2, 0, half); run(X1, Z1 - half / 2, 0, half);
-  gate(b, 20.5, cz);
-  P.yaksha(b, { x: 28, z: cz - 5.4, ry: Math.PI / 2, skin: '#f2efe6', armour: '#cdbf9f', cloth: '#5c7fa3', crown: 'royal', heads: 3, id: 'wa_yak' }); // Sahatsadecha
-  P.yaksha(b, { x: 28, z: cz + 5.4, ry: Math.PI / 2, skin: '#2c7a4c', armour: '#4b8a63', cloth: '#a03d2e', crown: 'royal', heads: 2, id: 'wa_yak' }); // Thotsakan, on the south side
+  gate(b, X1 + 1.5, cz);
+  P.yaksha(b, { x: X1 + 9, z: cz - 5.4, ry: Math.PI / 2, skin: '#f2efe6', armour: '#cdbf9f', cloth: '#5c7fa3', crown: 'royal', heads: 3, id: 'wa_yak' }); // Sahatsadecha
+  P.yaksha(b, { x: X1 + 9, z: cz + 5.4, ry: Math.PI / 2, skin: '#2c7a4c', armour: '#4b8a63', cloth: '#a03d2e', crown: 'royal', heads: 2, id: 'wa_yak' }); // Thotsakan, on the south side
   for (const [x, z] of [[X0 + 7, Z0 + 7], [X0 + 7, Z1 - 7], [X1 - 7, Z0 + 7], [X1 - 7, Z1 - 7]]) { b.prism(OCT, [[1.3, 0], [1.3, 0.8], [1, 1]], 'stone', { x, z }); for (let i = 0; i < 6; i++) b.prism(OCT, [[0.85 - i * 0.08, 0], [0.8 - i * 0.08, 0.8], [1.15 - i * 0.09, 0.9], [0.7 - i * 0.08, 1.15]], 'stone', { x, z, y: 1 + i * 1.12 }); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, x = cx + Math.cos(a) * 25, z = cz + Math.sin(a) * 16.4; b.prism(R2, [...K.moulding(0.8, 0, 1, 0.12), [0.65, 1], [0.6, 2], [0.8, 2.2]], 'ivory', { x, z }); b.prism(R2, K.mondopSpire(0.8, 2.4, 4), 'porcelain', { x, z, y: 2.2 }); }
   for (let i = 0; i < 9; i++) for (const s of [1, -1]) { P.stoneMan(b, cx - 26 + i * 6.5, 0, cz + s * 19.2, s > 0 ? Math.PI : 0, 1.6); b.scan('wa_stone', cx - 26 + i * 6.5, 0.85, cz + s * 19.2, 1.2, 1.9, 1.2, { max: 16 }); }
   for (const [x, z, w, d] of [[X0 + 1.5, cz, 1.4, 40], [cx, Z0 + 1.5, 52, 1.4], [cx, Z1 - 1.5, 52, 1.4]]) b.scan('wa_cloister', x, 2.1, z, w, 1.9, d, { max: 16, edu: true });
 
+  // west of the prang: the great vihara, the mondop of the Buddha's footprint and four tiled chedis, placed from the map
+  b.at(cx, 0, -36, Math.PI / 2, 1, () => P.hall(b, { hw: 5.2, hl: 12.6, ph: 1.2, wh: 7.2, porch: 2.2, aisle: 1.2, colR: 0.34, wall: 'white', col: 'white', roofH: 7.6, field: 'roofOrange', border: 'roofGreen', sideDoors: false, interior: false, windows: 6, layers: 3, figure: 'crown' }));
+  b.at(cx + 1, 0, -58, 0, 1, () => { b.prism(R2, K.moulding(5, 0, 1.4, 0.3), 'white'); b.prism(R2, [[3.7, 1.4], [3.7, 6.6], [4.1, 7], [4.1, 7.4]], 'porcelainFine'); for (let k = 0; k < 4; k++) b.at(0, 1.4, 0, k * Math.PI / 2, 1, () => { K.portal(b, 0, 0, 3.7, 0, 1.4, 3, { mat: 'porcelainFine' }); }); b.prism(R2, K.mondopSpire(3.9, 11, 5), 'porcelain', { y: 7.4 }); });
+  for (const x of [-91, -76, -49, -34]) b.at(x, 0, -65.5, 0, 1, () => { b.prism(R2, [...K.moulding(2.6, 0, 1.5, 0.3), ...K.moulding(2.1, 1.5, 1.2, 0.24), ...K.moulding(1.7, 2.7, 1, 0.2)], 'porcelain'); b.lathe(K.chediProfile(1.75, 8.6), 'porcelainFine', { y: 3.6, seg: 24 }); });
   // planting
-  for (const z of [-54, -50, 40, 45]) for (const x of [38, 28, 14, -4, -22]) K.tree(b, x + (z % 7), z, 0.9 + ((x * z) % 5 + 5) % 5 * 0.07);
-  for (const [x, z] of [[50, 6.5], [50, -6.5], [38, 6], [38, -6], [36, 9], [36, -9], [24, cz + 12], [24, cz - 12], [-4, -67], [-24, -67], [-4, -109], [-24, -109]]) K.tree(b, x, z, 1, 'topiary', 0.65);
-  for (const z of [-118, -100, -80, -66]) K.tree(b, 48, z, 1.15); for (let i = 0; i < 22; i++) K.tree(b, -56 - (i % 3) * 7, -130 + i * 9, 1.2 + (i % 4) * 0.12);
-  for (let i = 0; i < 9; i++) { K.tree(b, 50 - i * 12, 56 + (i % 2) * 5, 1.2); K.tree(b, 50 - i * 12, -133 - (i % 2) * 5, 1.2); }
-  // perimeter walls and neighbouring roofs
-  b.box(0.5, 2.6, 178, 'white', -53, 0, -38); b.box(114, 2.6, 0.5, 'white', 4, 0, 50); b.box(114, 2.6, 0.5, 'white', 4, 0, -126);
-  for (let i = 0; i < 7; i++) b.at(-86, 0, -122 + i * 28, 0, 1, () => { b.box(9, 6, 17, 'white', 0, 0, 0); b.at(0, 6, 0, 0, 1, () => K.thaiRoof(b, { parts: [{ L: 19, W: 6, H: 4, y: 0 }], layers: 2, field: 'roofRed', border: 'roofRed', scale: 0.7, trim: 'white', pediment: 'white' })); });
-  P.city(b, [[-420, -120, -380, 260, 110, 8, 46], [300, 620, -480, 380, 150, 9, 90], [-100, 50, 150, 420, 40, 8, 30], [-100, 50, -430, -210, 40, 8, 30]]);
-  // the far bank: embankment, trees and the Grand Palace skyline
-  b.box(300, 3, 900, 'stone', 432, -3, -30, { collide: false });
-  for (let i = 0; i < 46; i++) K.tree(b, 288 + (i % 4) * 5, -390 + i * 17, 1.5 + (i % 5) * 0.15);
-  b.at(330, 0, -120, 0, 1, () => { b.lathe(K.chediProfile(13, 40), 'goldTile', { collide: false }); b.prism(R2, K.mondopSpire(9, 34, 6), 'gold', { z: 30, y: 9, collide: false }); b.box(16, 9, 16, 'greenGlass', 0, 0, 30, { collide: false }); });
-  for (const z of [-190, -150, -60, -20]) b.at(322, 8, z, 0, 1, () => K.thaiRoof(b, { parts: [{ L: 30, W: 9, H: 10, y: 0 }], layers: 2, field: 'roofOrange', border: 'roofGreen' }));
-
-  for (let i = 0; i < 7; i++) {
-    const g = boat(b, i % 3 === 0), dir = i % 2 ? 1 : -1, x = 92 + i * 17, v = 3.2 + (i * 1.7) % 4; let z = -280 + i * 83; g.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; b.group.add(g);
-    b.ticks.push((dt, t) => { z += dir * v * dt; if (Math.abs(z + 30) > 330) z = -30 - dir * 329; g.position.set(x, -1.2 + Math.sin(t * 1.3 + i) * 0.08, z); g.rotation.x = Math.sin(t * 0.9 + i) * 0.03; });
-  }
+  for (const [x, z] of [[-4, -112], [6, -108], [26, -112], [34, -90], [14, -84], [-6, -82], [-4, -64], [4, -52], [24, -60], [32, -50], [42, -37], [56, -38], [-92, 14], [-78, 38], [-60, 16], [-48, 36], [-22, 44], [6, 43], [28, 44], [50, 40], [62, 30], [-96, -20], [-96, -48]]) K.tree(b, x, z, 0.95 + ((x * z) % 5 + 5) % 5 * 0.08);
+  for (const [x, z] of [[62, 6.5], [62, -6.5], [38, 6], [38, -6], [36, 9], [36, -9], [X1 + 6, cz + 12], [X1 + 6, cz - 12], [72, 10], [72, -10]]) K.tree(b, x, z, 1, 'topiary', 0.65);
+  // perimeter walls
+  b.box(0.5, 2.6, 181, 'white', -104.5, 0, -39.5); b.box(104.5 + line.at(-1)[0] - 1, 2.6, 0.5, 'white', (line.at(-1)[0] - 105) / 2, 0, 50.6); b.box(104.5 + line[0][0] - 1, 2.6, 0.5, 'white', (line[0][0] - 105) / 2, 0, -129.6);
   return b.finish();
 }

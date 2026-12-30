@@ -26,6 +26,7 @@ kbd { font: 600 13px/1 'Sarabun'; display: inline-block; min-width: 24px; text-a
 .place:hover, .place:focus-visible { background: var(--cream); color: var(--ink); transform: translateX(6px); }
 .place .n { font-size: 21px; } .place .m { font-size: 15px; opacity: .82; } .place .p { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .meter { flex: 1; height: 5px; border-radius: 3px; background: rgba(140,140,120,.35); overflow: hidden; } .meter i { display: block; height: 100%; background: #dd9a3a; }
+#menu .credit { margin-top: 22px; font-size: 12px; opacity: .7; } #menu .credit a { color: inherit; }
 #menu .row { display: flex; gap: 10px; margin-top: 18px; } #menu .row button { padding: 8px 14px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px rgba(251,246,234,.4); } #menu .row button:hover { background: rgba(251,246,234,.15); }
 
 /* hud */
